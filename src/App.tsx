@@ -36,7 +36,7 @@ function App() {
           <div className="brand-mark"><LayoutDashboard size={19} /></div>
           <div><strong>SalaGrid</strong><span>Editor de espacios</span></div>
         </div>
-        <div className="venue-switcher"><span className="eyebrow">LOCAL</span><strong>La Esquina · Madrid</strong></div>
+        <div className="venue-switcher"><span className="eyebrow">{import.meta.env.DEV ? 'LOCAL' : 'DEMO'}</span><strong>La Esquina · Madrid</strong></div>
         <div className="topbar-actions">
           <div className="save-state"><Save size={15} /> Guardado automático</div>
           <button className="button button-primary">Vista de servicio</button>
