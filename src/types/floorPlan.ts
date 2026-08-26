@@ -1,7 +1,9 @@
 export type TableShape = 'round' | 'square' | 'rectangle'
 export type TableStatus = 'free' | 'occupied' | 'reserved'
+export type FixtureKind = 'wall' | 'door' | 'column' | 'bar'
 
 export interface FloorTable {
+  entityType: 'table'
   id: string
   name: string
   shape: TableShape
@@ -13,3 +15,28 @@ export interface FloorTable {
   rotation: number
   seats: number
 }
+
+export interface FloorFixture {
+  entityType: 'fixture'
+  id: string
+  name: string
+  kind: FixtureKind
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+}
+
+export interface FloorSpace {
+  id: string
+  name: string
+  area: number
+  tables: FloorTable[]
+  fixtures: FloorFixture[]
+}
+
+export type FloorSelection =
+  | { type: 'table'; id: string }
+  | { type: 'fixture'; id: string }
+  | null

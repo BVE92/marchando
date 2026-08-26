@@ -8,6 +8,8 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 - Mesas redondas, cuadradas y rectangulares.
 - Arrastrar, redimensionar y rotar mesas.
 - Edición de nombre, forma, capacidad y estado.
+- Múltiples espacios independientes para salón, terraza o plantas.
+- Paredes, puertas, columnas y barras editables.
 - Duplicado y eliminación de elementos.
 - Historial para deshacer y rehacer.
 - Persistencia automática en el navegador.
@@ -22,7 +24,7 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 
 ## Desarrollo local
 
-Requisitos: Node.js 22 LTS y pnpm.
+Requisitos: Node.js 24 LTS y pnpm. Para la futura API se utilizará JDK 21.
 
 ```bash
 pnpm install
@@ -38,8 +40,7 @@ pnpm preview
 
 ## Próximas fases
 
-1. Editor de paredes, puertas, columnas y barra.
-2. Múltiples espacios y escala real.
-3. Modo servicio con ocupación y reservas.
-4. API Spring Boot y PostgreSQL.
-5. Autenticación, sincronización en tiempo real y despliegue con Docker.
+1. Escala real, zoom y herramientas de alineación.
+2. Modo servicio con ocupación y reservas.
+3. API Spring Boot y PostgreSQL.
+4. Autenticación, sincronización en tiempo real y despliegue con Docker.
