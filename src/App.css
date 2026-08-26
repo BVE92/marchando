@@ -37,6 +37,7 @@ button { cursor: pointer; }
 .right-panel { border-left: 1px solid var(--line); }
 .left-panel section + section { margin-top: 24px; }
 .panel-kicker { margin: 0 0 12px; }
+.panel-kicker:has(svg) { display: flex; align-items: center; gap: 6px; }
 .space-card { width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; }
 .space-card + .space-card { margin-top: 5px; }
 .space-card.active { background: linear-gradient(135deg, #e3f2ec, #edf7f2); border-color: #bfded2; box-shadow: inset 3px 0 #1d745b, 0 4px 12px rgba(38,67,57,.06); }
@@ -92,6 +93,21 @@ button { cursor: pointer; }
 .range-row strong { color: #5f645c; text-align: right; font-size: 12px; }
 .input-suffix { position: relative; }.input-suffix input { padding-right: 38px; }.input-suffix span { position: absolute; top: 10px; right: 11px; color: var(--muted); font-size: 12px; }
 .room-edit-hint { width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: -8px; padding: 10px; color: #286d59; background: #edf7f3; border: 1px dashed #9ac5b5; border-radius: 8px; font-size: 10px; font-weight: 700; }
+.outline-actions { display: flex; gap: 7px; margin-top: 8px; }
+.outline-actions button { flex: 1; padding: 8px; color: #555c54; background: #fff; border: 1px solid #d9ddd5; border-radius: 7px; font-size: 9px; font-weight: 700; }
+.layer-row { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 9px 0 11px; background: #f8f8f4; border: 1px solid #e2e4de; border-radius: 8px; }
+.layer-row + .layer-row { margin-top: 5px; }
+.layer-row > span { color: #555b53; font-size: 11px; font-weight: 700; }
+.layer-row > div { display: flex; gap: 2px; }
+.layer-row button { width: 29px; height: 29px; display: grid; place-items: center; color: #70766d; background: transparent; border: 0; border-radius: 6px; }
+.layer-row button:hover { color: #1d745b; background: #e7f2ed; }
+.join-card { margin-top: 14px; padding: 13px; background: #fff7e7; border: 1px solid #ead4a9; border-radius: 10px; }
+.join-card > div:first-child strong, .join-card > div:first-child small { display: block; }
+.join-card > div:first-child strong { font-size: 12px; }.join-card > div:first-child small { margin: 3px 0 10px; color: #8b7755; font-size: 9px; }
+.join-controls { display: grid; grid-template-columns: 1fr 54px; gap: 6px; }
+.join-controls select, .join-controls button { height: 34px; border-radius: 7px; font-size: 10px; }
+.join-controls select { min-width: 0; padding: 0 7px; background: #fff; border: 1px solid #dfc796; }
+.join-controls button { color: #fff; background: #9b6b26; border: 0; font-weight: 700; }
 .space-summary { display: grid; grid-template-columns: repeat(3, 1fr); margin: 24px 0; padding: 15px 0; background: #f4f6f2; border-radius: 10px; }
 .space-summary div { text-align: center; }.space-summary div + div { border-left: 1px solid #dfe2dc; }
 .space-summary strong, .space-summary span { display: block; }.space-summary strong { font-family: 'DM Serif Display', Georgia, serif; font-size: 22px; }.space-summary span { margin-top: 3px; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .8px; }

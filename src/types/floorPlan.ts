@@ -1,6 +1,9 @@
 export type TableShape = 'round' | 'square' | 'rectangle'
 export type TableStatus = 'free' | 'occupied' | 'reserved'
-export type FixtureKind = 'wall' | 'door' | 'column' | 'bar'
+export type FixtureKind = 'wall' | 'door' | 'column' | 'bar' | 'restricted'
+export type LayerId = 'furniture' | 'structure' | 'restricted'
+
+export interface FloorPoint { x: number; y: number }
 
 export interface FloorTable {
   entityType: 'table'
@@ -33,8 +36,11 @@ export interface FloorSpace {
   name: string
   roomWidth: number
   roomHeight: number
+  outlineMode: 'rectangle' | 'custom'
+  outline: FloorPoint[]
   tables: FloorTable[]
   fixtures: FloorFixture[]
+  tableGroups: Array<{ id: string; tableIds: string[] }>
 }
 
 export type FloorSelection =

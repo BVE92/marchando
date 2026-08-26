@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { FixtureKind, FloorFixture, FloorSelection, FloorSpace, FloorTable, TableShape } from '../types/floorPlan'
+import type { FixtureKind, FloorFixture, FloorPoint, FloorSelection, FloorSpace, FloorTable, LayerId, TableShape } from '../types/floorPlan'
 
 const initialSpaces: FloorSpace[] = [
   {
@@ -8,6 +8,8 @@ const initialSpaces: FloorSpace[] = [
     name: 'Salón principal',
     roomWidth: 576,
     roomHeight: 432,
+    outlineMode: 'rectangle',
+    outline: [],
     tables: [
       { entityType: 'table', id: 'table-1', name: 'Mesa 01', shape: 'round', status: 'free', x: 100, y: 125, width: 92, height: 92, rotation: 0, seats: 4 },
       { entityType: 'table', id: 'table-2', name: 'Mesa 02', shape: 'square', status: 'occupied', x: 270, y: 120, width: 100, height: 100, rotation: 0, seats: 4 },
@@ -19,6 +21,7 @@ const initialSpaces: FloorSpace[] = [
       { entityType: 'fixture', id: 'fixture-bar', name: 'Barra principal', kind: 'bar', x: 420, y: 62, width: 140, height: 44, rotation: 0 },
       { entityType: 'fixture', id: 'fixture-door', name: 'Entrada', kind: 'door', x: 44, y: 235, width: 72, height: 12, rotation: 90 },
     ],
+    tableGroups: [],
   },
 ]
 
@@ -30,9 +33,17 @@ interface FloorPlanState {
   selection: FloorSelection
   history: Snapshot[]
   future: Snapshot[]
+  layerVisibility: Record<LayerId, boolean>
+  layerLocked: Record<LayerId, boolean>
   setActiveSpace: (id: string) => void
   addSpace: () => void
   updateActiveSpace: (patch: Partial<Pick<FloorSpace, 'name' | 'roomWidth' | 'roomHeight'>>) => void
+  makeCustomOutline: () => void
+  updateOutlinePoint: (index: number, point: FloorPoint) => void
+  addOutlinePoint: () => void
+  resetOutline: () => void
+  toggleLayerVisibility: (layer: LayerId) => void
+  toggleLayerLocked: (layer: LayerId) => void
   select: (selection: FloorSelection) => void
   addTable: (shape: TableShape) => void
   addFixture: (kind: FixtureKind) => void
@@ -40,6 +51,8 @@ interface FloorPlanState {
   updateFixture: (id: string, patch: Partial<FloorFixture>, recordHistory?: boolean) => void
   removeSelected: () => void
   duplicateSelected: () => void
+  joinTables: (firstId: string, secondId: string) => void
+  ungroupTable: (tableId: string) => void
   undo: () => void
   redo: () => void
   resetPlan: () => void
@@ -54,6 +67,7 @@ const fixtureDefaults: Record<FixtureKind, Pick<FloorFixture, 'name' | 'width' |
   door: { name: 'Puerta', width: 78, height: 12 },
   column: { name: 'Columna', width: 42, height: 42 },
   bar: { name: 'Barra', width: 170, height: 54 },
+  restricted: { name: 'Zona no transitable', width: 150, height: 90 },
 }
 
 const updateSpace = (spaces: FloorSpace[], id: string, updater: (space: FloorSpace) => FloorSpace) =>
@@ -67,6 +81,8 @@ export const useFloorPlanStore = create<FloorPlanState>()(
       selection: null,
       history: [],
       future: [],
+      layerVisibility: { furniture: true, structure: true, restricted: true },
+      layerLocked: { furniture: false, structure: false, restricted: false },
       setActiveSpace: (id) => set({ activeSpaceId: id, selection: null }),
       addSpace: () => {
         const { spaces } = get()
@@ -76,8 +92,11 @@ export const useFloorPlanStore = create<FloorPlanState>()(
           name: nextNumber === 1 ? 'Terraza' : `Espacio ${nextNumber + 1}`,
           roomWidth: 480,
           roomHeight: 336,
+          outlineMode: 'rectangle',
+          outline: [],
           tables: [],
           fixtures: [],
+          tableGroups: [],
         }
         set({ spaces: [...spaces, space], activeSpaceId: space.id, selection: null, history: [...get().history, spaces], future: [] })
       },
@@ -85,6 +104,38 @@ export const useFloorPlanStore = create<FloorPlanState>()(
         const { spaces, activeSpaceId, history } = get()
         set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, ...patch })), history: [...history, spaces], future: [] })
       },
+      makeCustomOutline: () => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, outlineMode: 'custom', outline: [
+          { x: 0, y: 0 }, { x: space.roomWidth, y: 0 }, { x: space.roomWidth, y: space.roomHeight }, { x: 0, y: space.roomHeight },
+        ] })), history: [...history, spaces], future: [] })
+      },
+      updateOutlinePoint: (index, point) => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, outline: space.outline.map((item, itemIndex) => itemIndex === index ? point : item) })), history: [...history, spaces], future: [] })
+      },
+      addOutlinePoint: () => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => {
+          if (space.outline.length < 2) return space
+          let longestIndex = 0; let longestDistance = 0
+          space.outline.forEach((point, index) => {
+            const next = space.outline[(index + 1) % space.outline.length]
+            const distance = Math.hypot(next.x - point.x, next.y - point.y)
+            if (distance > longestDistance) { longestDistance = distance; longestIndex = index }
+          })
+          const start = space.outline[longestIndex]; const end = space.outline[(longestIndex + 1) % space.outline.length]
+          const outline = [...space.outline]
+          outline.splice(longestIndex + 1, 0, { x: Math.round((start.x + end.x) / 2), y: Math.round((start.y + end.y) / 2) })
+          return { ...space, outline }
+        }), history: [...history, spaces], future: [] })
+      },
+      resetOutline: () => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, outlineMode: 'rectangle', outline: [] })), history: [...history, spaces], future: [] })
+      },
+      toggleLayerVisibility: (layer) => set({ layerVisibility: { ...get().layerVisibility, [layer]: !get().layerVisibility[layer] } }),
+      toggleLayerLocked: (layer) => set({ layerLocked: { ...get().layerLocked, [layer]: !get().layerLocked[layer] } }),
       select: (selection) => set({ selection }),
       addTable: (shape) => {
         const { spaces, activeSpaceId, history } = get()
@@ -131,7 +182,7 @@ export const useFloorPlanStore = create<FloorPlanState>()(
         if (!selection) return
         set({
           spaces: updateSpace(spaces, activeSpaceId, (space) => selection.type === 'table'
-            ? { ...space, tables: space.tables.filter((item) => item.id !== selection.id) }
+            ? { ...space, tables: space.tables.filter((item) => item.id !== selection.id), tableGroups: space.tableGroups.filter((group) => !group.tableIds.includes(selection.id)) }
             : { ...space, fixtures: space.fixtures.filter((item) => item.id !== selection.id) }),
           selection: null, history: [...history, spaces], future: [],
         })
@@ -153,6 +204,19 @@ export const useFloorPlanStore = create<FloorPlanState>()(
           set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, fixtures: [...space.fixtures, copy] })), selection: { type: 'fixture', id: copy.id }, history: [...history, spaces], future: [] })
         }
       },
+      joinTables: (firstId, secondId) => {
+        if (firstId === secondId) return
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => {
+          const existing = space.tableGroups.find((group) => group.tableIds.includes(firstId) || group.tableIds.includes(secondId))
+          if (existing) return { ...space, tableGroups: space.tableGroups.map((group) => group.id === existing.id ? { ...group, tableIds: [...new Set([...group.tableIds, firstId, secondId])] } : group) }
+          return { ...space, tableGroups: [...space.tableGroups, { id: crypto.randomUUID(), tableIds: [firstId, secondId] }] }
+        }), history: [...history, spaces], future: [] })
+      },
+      ungroupTable: (tableId) => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, tableGroups: space.tableGroups.filter((group) => !group.tableIds.includes(tableId)) })), history: [...history, spaces], future: [] })
+      },
       undo: () => {
         const { spaces, history, future } = get()
         const previous = history.at(-1)
@@ -167,9 +231,9 @@ export const useFloorPlanStore = create<FloorPlanState>()(
       },
       resetPlan: () => {
         const { spaces, history } = get()
-        set({ spaces: initialSpaces, activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [] })
+        set({ spaces: initialSpaces, activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [], layerVisibility: { furniture: true, structure: true, restricted: true }, layerLocked: { furniture: false, structure: false, restricted: false } })
       },
     }),
-    { name: 'mesareal-floor-plan-v3', partialize: ({ spaces, activeSpaceId }) => ({ spaces, activeSpaceId }) },
+    { name: 'mesareal-floor-plan-v4', partialize: ({ spaces, activeSpaceId, layerVisibility, layerLocked }) => ({ spaces, activeSpaceId, layerVisibility, layerLocked }) },
   ),
 )

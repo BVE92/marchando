@@ -19,11 +19,15 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
   const transformerRef = useRef<Konva.Transformer>(null)
   const entityRefs = useRef<Record<string, Konva.Group>>({})
   const [size, setSize] = useState({ width: 900, height: 620 })
+  const [guides, setGuides] = useState<{ vertical?: number; horizontal?: number }>({})
   const selection = useFloorPlanStore((state) => state.selection)
   const select = useFloorPlanStore((state) => state.select)
   const updateTable = useFloorPlanStore((state) => state.updateTable)
   const updateFixture = useFloorPlanStore((state) => state.updateFixture)
   const updateActiveSpace = useFloorPlanStore((state) => state.updateActiveSpace)
+  const updateOutlinePoint = useFloorPlanStore((state) => state.updateOutlinePoint)
+  const layerVisibility = useFloorPlanStore((state) => state.layerVisibility)
+  const layerLocked = useFloorPlanStore((state) => state.layerLocked)
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -34,7 +38,7 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
 
   useEffect(() => {
     const key = selection ? `${selection.type}:${selection.id}` : ''
-    const node = key ? entityRefs.current[key] : undefined
+    const node = key && !(selection?.type === 'space' && space.outlineMode === 'custom') ? entityRefs.current[key] : undefined
     transformerRef.current?.nodes(node ? [node] : [])
     transformerRef.current?.getLayer()?.batchDraw()
   }, [selection, space])
@@ -55,6 +59,19 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
 
   const stageWidth = Math.max(size.width, space.roomWidth + 112)
   const stageHeight = Math.max(size.height, space.roomHeight + 112)
+  const smartAlignTable = (table: FloorTable, node: Konva.Group) => {
+    const targetX = [ROOM_X + space.roomWidth / 2, ...space.tables.filter((item) => item.id !== table.id).map((item) => item.x + item.width / 2)]
+    const targetY = [ROOM_Y + space.roomHeight / 2, ...space.tables.filter((item) => item.id !== table.id).map((item) => item.y + item.height / 2)]
+    const centerX = node.x() + table.width / 2
+    const centerY = node.y() + table.height / 2
+    const nearestX = targetX.reduce((best, value) => Math.abs(value - centerX) < Math.abs(best - centerX) ? value : best, targetX[0])
+    const nearestY = targetY.reduce((best, value) => Math.abs(value - centerY) < Math.abs(best - centerY) ? value : best, targetY[0])
+    const vertical = Math.abs(nearestX - centerX) <= 8 ? nearestX : undefined
+    const horizontal = Math.abs(nearestY - centerY) <= 8 ? nearestY : undefined
+    if (vertical !== undefined) node.x(vertical - table.width / 2)
+    if (horizontal !== undefined) node.y(horizontal - table.height / 2)
+    setGuides({ vertical, horizontal })
+  }
 
   return (
     <div className="canvas-container" ref={containerRef}>
@@ -67,8 +84,10 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
             setRef={(node) => { if (node) entityRefs.current[`space:${space.id}`] = node }}
             onSelect={() => select({ type: 'space', id: space.id })}
             onChange={(patch) => updateActiveSpace(patch)}
+            onPointChange={updateOutlinePoint}
           />
-          {space.fixtures.map((fixture) => (
+          {space.tableGroups.map((group) => <TableGroupLink key={group.id} group={group} tables={space.tables} visible={layerVisibility.furniture} />)}
+          {space.fixtures.filter((fixture) => layerVisibility[fixture.kind === 'restricted' ? 'restricted' : 'structure']).map((fixture) => (
             <FixtureNode
               key={fixture.id}
               fixture={fixture}
@@ -76,9 +95,10 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
               setRef={(node) => { if (node) entityRefs.current[`fixture:${fixture.id}`] = node }}
               onSelect={() => select({ type: 'fixture', id: fixture.id })}
               onChange={(patch) => updateFixture(fixture.id, patch)}
+              locked={layerLocked[fixture.kind === 'restricted' ? 'restricted' : 'structure']}
             />
           ))}
-          {space.tables.map((table) => (
+          {layerVisibility.furniture && space.tables.map((table) => (
             <TableNode
               key={table.id}
               table={table}
@@ -86,8 +106,14 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
               setRef={(node) => { if (node) entityRefs.current[`table:${table.id}`] = node }}
               onSelect={() => select({ type: 'table', id: table.id })}
               onChange={(patch) => updateTable(table.id, patch)}
+              locked={layerLocked.furniture}
+              collision={tableHasClearanceConflict(table, space.tables)}
+              onSmartDrag={(node) => smartAlignTable(table, node)}
+              onDragFinish={() => setGuides({})}
             />
           ))}
+          {guides.vertical !== undefined && <Line points={[guides.vertical, 0, guides.vertical, stageHeight]} stroke="#d4942f" strokeWidth={1} dash={[5, 4]} listening={false} />}
+          {guides.horizontal !== undefined && <Line points={[0, guides.horizontal, stageWidth, guides.horizontal]} stroke="#d4942f" strokeWidth={1} dash={[5, 4]} listening={false} />}
           <Transformer
             ref={transformerRef}
             rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#173f36" borderDash={[5, 4]}
@@ -106,12 +132,13 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
   )
 }
 
-function RoomBoundary({ space, selected, setRef, onSelect, onChange }: {
+function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChange }: {
   space: FloorSpace
   selected: boolean
   setRef: (node: Konva.Group | null) => void
   onSelect: () => void
   onChange: (patch: { roomWidth?: number; roomHeight?: number }) => void
+  onPointChange: (index: number, point: { x: number; y: number }) => void
 }) {
   const widthLabel = `${(space.roomWidth / PIXELS_PER_METER).toFixed(1)} m`
   const heightLabel = `${(space.roomHeight / PIXELS_PER_METER).toFixed(1)} m`
@@ -127,11 +154,15 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange }: {
         onChange({ roomWidth: Math.round(width / GRID_SIZE) * GRID_SIZE, roomHeight: Math.round(height / GRID_SIZE) * GRID_SIZE })
       }}
     >
-      <Rect
-        name="floor-background" width={space.roomWidth} height={space.roomHeight}
-        fill="#fffdf7" stroke={selected ? '#1d745b' : '#777d73'} strokeWidth={selected ? 4 : 3}
-        cornerRadius={2} shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
-      />
+      {space.outlineMode === 'rectangle' ? <Rect
+        name="floor-background" width={space.roomWidth} height={space.roomHeight} fill="#fffdf7"
+        stroke={selected ? '#1d745b' : '#777d73'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
+        shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
+      /> : <Line
+        name="floor-background" points={space.outline.flatMap((point) => [point.x, point.y])} closed fill="#fffdf7"
+        stroke={selected ? '#1d745b' : '#777d73'} strokeWidth={selected ? 4 : 3}
+        shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
+      />}
       <Line points={[0, -13, space.roomWidth, -13]} stroke="#858b82" strokeWidth={1} />
       <Line points={[0, -18, 0, -8]} stroke="#858b82" strokeWidth={1} />
       <Line points={[space.roomWidth, -18, space.roomWidth, -8]} stroke="#858b82" strokeWidth={1} />
@@ -140,22 +171,38 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange }: {
       <Line points={[-18, 0, -8, 0]} stroke="#858b82" strokeWidth={1} />
       <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#858b82" strokeWidth={1} />
       <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#5f655d" rotation={-90} />
+      {space.outlineMode === 'custom' && selected && space.outline.map((point, index) => <Circle
+        key={index} x={point.x} y={point.y} radius={8} fill="#f0c36d" stroke="#173f36" strokeWidth={2} draggable
+        onDragEnd={(event) => onPointChange(index, { x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
+      />)}
     </Group>
   )
 }
 
-function InteractiveGroup({ entity, setRef, onSelect, onChange, children }: {
+function InteractiveGroup({ entity, setRef, onSelect, onChange, children, locked = false, onSmartDrag, onDragFinish }: {
   entity: Pick<FloorTable | FloorFixture, 'x' | 'y' | 'width' | 'height' | 'rotation'>
   setRef: (node: Konva.Group | null) => void
   onSelect: () => void
   onChange: (patch: { x?: number; y?: number; width?: number; height?: number; rotation?: number }) => void
   children: React.ReactNode
+  locked?: boolean
+  onSmartDrag?: (node: Konva.Group) => void
+  onDragFinish?: () => void
 }) {
   return (
     <Group
-      ref={setRef} x={entity.x} y={entity.y} width={entity.width} height={entity.height} rotation={entity.rotation} draggable
+      ref={setRef} x={entity.x} y={entity.y} width={entity.width} height={entity.height} rotation={entity.rotation} draggable={!locked}
       onClick={onSelect} onTap={onSelect} onDragStart={onSelect}
-      onDragEnd={(event) => onChange({ x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
+      onDragMove={(event) => onSmartDrag?.(event.target as Konva.Group)}
+      onDragEnd={(event) => {
+        const node = event.target as Konva.Group
+        onSmartDrag?.(node)
+        onChange({
+          x: onSmartDrag ? Math.round(node.x()) : Math.round(node.x() / GRID_SIZE) * GRID_SIZE,
+          y: onSmartDrag ? Math.round(node.y()) : Math.round(node.y() / GRID_SIZE) * GRID_SIZE,
+        })
+        onDragFinish?.()
+      }}
       onTransformEnd={(event) => {
         const node = event.target
         const scaleX = node.scaleX()
@@ -170,28 +217,29 @@ function InteractiveGroup({ entity, setRef, onSelect, onChange, children }: {
   )
 }
 
-function FixtureNode({ fixture, selected, setRef, onSelect, onChange }: {
-  fixture: FloorFixture; selected: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorFixture>) => void
+function FixtureNode({ fixture, selected, setRef, onSelect, onChange, locked }: {
+  fixture: FloorFixture; selected: boolean; locked: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorFixture>) => void
 }) {
   const common = { stroke: selected ? '#1d745b' : '#62675f', strokeWidth: selected ? 3 : 2 }
   return (
-    <InteractiveGroup entity={fixture} setRef={setRef} onSelect={onSelect} onChange={onChange}>
+    <InteractiveGroup entity={fixture} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked}>
       {fixture.kind === 'wall' && <Rect width={fixture.width} height={fixture.height} fill="#656961" {...common} />}
       {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fill="#d4d6d0" cornerRadius={3} {...common} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a5a9a1" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a5a9a1" /></>}
       {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fill="#d9d3c8" cornerRadius={6} {...common} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#68655e" letterSpacing={1.5} /></>}
       {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#1d745b" strokeWidth={3} /></>}
+      {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.09)" stroke="#b54e43" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(181,78,67,.25)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#9e443b" /></>}
     </InteractiveGroup>
   )
 }
 
-function TableNode({ table, selected, setRef, onSelect, onChange }: {
-  table: FloorTable; selected: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorTable>) => void
+function TableNode({ table, selected, setRef, onSelect, onChange, locked, collision, onSmartDrag, onDragFinish }: {
+  table: FloorTable; selected: boolean; locked: boolean; collision: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorTable>) => void; onSmartDrag: (node: Konva.Group) => void; onDragFinish: () => void
 }) {
   const colors = STATUS_COLORS[table.status]
   const radius = Math.min(table.width, table.height) / 2
   const seats = chairPositions(table)
   return (
-    <InteractiveGroup entity={table} setRef={setRef} onSelect={onSelect} onChange={onChange}>
+    <InteractiveGroup entity={table} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked} onSmartDrag={onSmartDrag} onDragFinish={onDragFinish}>
       {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fill="#c9cbc5" stroke="#959990" strokeWidth={1} />)}
       {table.shape === 'round'
         ? <Circle x={table.width / 2} y={table.height / 2} radius={radius} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />
@@ -199,8 +247,28 @@ function TableNode({ table, selected, setRef, onSelect, onChange }: {
       <Text y={table.height / 2 - 17} width={table.width} text={table.name} align="center" fontSize={14} fontStyle="bold" fill="#282b26" />
       <Rect x={table.width / 2 - 18} y={table.height / 2 + 5} width={36} height={20} fill={colors.badge} cornerRadius={10} />
       <Text x={table.width / 2 - 18} y={table.height / 2 + 9} width={36} text={`${table.seats} p`} align="center" fontSize={10} fontStyle="bold" fill={colors.stroke} />
+      {collision && <><Circle x={table.width - 2} y={2} radius={10} fill="#c64e40" /><Text x={table.width - 7} y={-5} text="!" fontSize={13} fontStyle="bold" fill="#fff" /></>}
     </InteractiveGroup>
   )
+}
+
+function TableGroupLink({ group, tables, visible }: { group: { id: string; tableIds: string[] }; tables: FloorTable[]; visible: boolean }) {
+  if (!visible) return null
+  const members = group.tableIds.map((id) => tables.find((table) => table.id === id)).filter((table): table is FloorTable => Boolean(table))
+  if (members.length < 2) return null
+  const points = members.flatMap((table) => [table.x + table.width / 2, table.y + table.height / 2])
+  const centerX = members.reduce((sum, table) => sum + table.x + table.width / 2, 0) / members.length
+  const centerY = members.reduce((sum, table) => sum + table.y + table.height / 2, 0) / members.length
+  return <Group listening={false}><Line points={points} stroke="#b37b2c" strokeWidth={4} dash={[8, 5]} opacity={.8} /><Rect x={centerX - 30} y={centerY - 12} width={60} height={24} fill="#fff4dc" stroke="#c28a39" cornerRadius={12} /><Text x={centerX - 30} y={centerY - 7} width={60} text={`Grupo ${members.length}`} align="center" fontSize={10} fontStyle="bold" fill="#8a5c1f" /></Group>
+}
+
+function tableHasClearanceConflict(table: FloorTable, tables: FloorTable[]) {
+  const clearance = 18
+  return tables.some((other) => other.id !== table.id
+    && table.x - clearance < other.x + other.width
+    && table.x + table.width + clearance > other.x
+    && table.y - clearance < other.y + other.height
+    && table.y + table.height + clearance > other.y)
 }
 
 function chairPositions(table: FloorTable) {

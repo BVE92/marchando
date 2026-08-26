@@ -1,17 +1,26 @@
+import { useState } from 'react'
 import {
-  Armchair, Box, BrickWall, CircleDot, Copy, DoorOpen, Grid2X2, LayoutDashboard,
-  Magnet, Minus, PanelTop, Plus, Redo2, RotateCcw, Ruler, Save, Square, Trash2, Undo2, Users,
+  Armchair, Ban, Box, BrickWall, CircleDot, Copy, DoorOpen, Eye, EyeOff, Grid2X2, LayoutDashboard,
+  Layers3, Lock, Magnet, Minus, PanelTop, Plus, Redo2, RotateCcw, Ruler, Save, Square, Trash2, Undo2, Unlock, Users,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
 import { useFloorPlanStore } from './store/floorPlanStore'
-import type { FixtureKind, FloorFixture, FloorTable, TableShape } from './types/floorPlan'
+import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, TableShape } from './types/floorPlan'
 import './App.css'
 
 const shapeLabels: Record<TableShape, string> = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' }
-const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', column: 'Columna', bar: 'Barra' }
+const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', column: 'Columna', bar: 'Barra', restricted: 'Zona bloqueada' }
 const PIXELS_PER_METER = 48
 
 const roomArea = (width: number, height: number) => Math.round((width / PIXELS_PER_METER) * (height / PIXELS_PER_METER))
+const spaceArea = (space: FloorSpace) => {
+  if (space.outlineMode === 'rectangle') return roomArea(space.roomWidth, space.roomHeight)
+  const twiceArea = space.outline.reduce((sum, point, index) => {
+    const next = space.outline[(index + 1) % space.outline.length]
+    return sum + point.x * next.y - next.x * point.y
+  }, 0)
+  return Math.round(Math.abs(twiceArea) / 2 / (PIXELS_PER_METER * PIXELS_PER_METER))
+}
 
 function App() {
   const store = useFloorPlanStore()
@@ -41,7 +50,7 @@ function App() {
             {store.spaces.map((space) => (
               <button className={`space-card ${space.id === activeSpace.id ? 'active' : ''}`} key={space.id} onClick={() => store.setActiveSpace(space.id)}>
                 <span className="space-icon"><Grid2X2 size={18} /></span>
-                <span><strong>{space.name}</strong><small>{space.tables.length} mesas · {roomArea(space.roomWidth, space.roomHeight)} m²</small></span>
+                <span><strong>{space.name}</strong><small>{space.tables.length} mesas · {spaceArea(space)} m²</small></span>
               </button>
             ))}
             <button className="space-card muted" onClick={store.addSpace}>
@@ -66,7 +75,15 @@ function App() {
               <ToolButton icon={<DoorOpen size={20} />} label="Puerta" onClick={() => store.addFixture('door')} />
               <ToolButton icon={<Box size={20} />} label="Columna" onClick={() => store.addFixture('column')} />
               <ToolButton icon={<PanelTop size={20} />} label="Barra" onClick={() => store.addFixture('bar')} />
+              <ToolButton icon={<Ban size={20} />} label="Zona bloqueada" onClick={() => store.addFixture('restricted')} />
             </div>
+          </section>
+
+          <section>
+            <p className="panel-kicker"><Layers3 size={12} /> CAPAS</p>
+            <LayerRow id="furniture" label="Mobiliario" />
+            <LayerRow id="structure" label="Estructura" />
+            <LayerRow id="restricted" label="No transitable" />
           </section>
         </aside>
 
@@ -127,6 +144,7 @@ function TableInspector({ table }: { table: FloorTable }) {
         <option value="free">Libre</option><option value="occupied">Ocupada</option><option value="reserved">Reservada</option>
       </select></div>
       <button className="button button-secondary full-width" onClick={duplicate}><Copy size={17} /> Duplicar mesa</button>
+      <JoinTablesControl table={table} />
     </>
   )
 }
@@ -160,14 +178,50 @@ function SpaceInspector() {
         <label><span>Fondo real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomHeight / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomHeight: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
       </div>
       <button className="room-edit-hint" onClick={() => useFloorPlanStore.getState().select({ type: 'space', id: space.id })}><Ruler size={16} /> Seleccionar perímetro para redimensionar</button>
+      <div className="outline-actions">
+        {space.outlineMode === 'rectangle' ? (
+          <button onClick={useFloorPlanStore.getState().makeCustomOutline}>Convertir en contorno libre</button>
+        ) : (
+          <><button onClick={useFloorPlanStore.getState().addOutlinePoint}>Añadir esquina</button><button onClick={useFloorPlanStore.getState().resetOutline}>Volver a rectángulo</button></>
+        )}
+      </div>
       <div className="space-summary">
         <div><strong>{space.tables.length}</strong><span>Mesas</span></div>
         <div><strong>{space.tables.reduce((sum, table) => sum + table.seats, 0)}</strong><span>Plazas</span></div>
-        <div><strong>{roomArea(space.roomWidth, space.roomHeight)}</strong><span>m²</span></div>
+        <div><strong>{spaceArea(space)}</strong><span>m²</span></div>
       </div>
       <div className="help-card inspector-help"><strong>Diseña el espacio real</strong><p>Añade paredes, puertas, columnas y barras desde el panel izquierdo. Todos los elementos se pueden mover, rotar y redimensionar.</p></div>
     </>
   )
+}
+
+function LayerRow({ id, label }: { id: LayerId; label: string }) {
+  const visible = useFloorPlanStore((state) => state.layerVisibility[id])
+  const locked = useFloorPlanStore((state) => state.layerLocked[id])
+  const toggleVisible = useFloorPlanStore((state) => state.toggleLayerVisibility)
+  const toggleLocked = useFloorPlanStore((state) => state.toggleLayerLocked)
+  return <div className="layer-row"><span>{label}</span><div>
+    <button aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${label}`} onClick={() => toggleVisible(id)}>{visible ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+    <button aria-label={`${locked ? 'Desbloquear' : 'Bloquear'} ${label}`} onClick={() => toggleLocked(id)}>{locked ? <Lock size={14} /> : <Unlock size={14} />}</button>
+  </div></div>
+}
+
+function JoinTablesControl({ table }: { table: FloorTable }) {
+  const spaces = useFloorPlanStore((state) => state.spaces)
+  const activeSpaceId = useFloorPlanStore((state) => state.activeSpaceId)
+  const joinTables = useFloorPlanStore((state) => state.joinTables)
+  const ungroupTable = useFloorPlanStore((state) => state.ungroupTable)
+  const space = spaces.find((item) => item.id === activeSpaceId) ?? spaces[0]
+  const candidates = space.tables.filter((item) => item.id !== table.id)
+  const [targetId, setTargetId] = useState(candidates[0]?.id ?? '')
+  const group = space.tableGroups.find((item) => item.tableIds.includes(table.id))
+  return <div className="join-card">
+    <div><strong>Unión temporal</strong><small>No modifica el diseño original</small></div>
+    {group ? <button className="button button-secondary full-width" onClick={() => ungroupTable(table.id)}>Separar grupo de {group.tableIds.length} mesas</button> : <div className="join-controls">
+      <select value={targetId} onChange={(event) => setTargetId(event.target.value)}>{candidates.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
+      <button disabled={!targetId} onClick={() => joinTables(table.id, targetId)}>Unir</button>
+    </div>}
+  </div>
 }
 
 function TextField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
