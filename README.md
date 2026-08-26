@@ -1,4 +1,4 @@
-# MesaReal
+# SalaGrid
 
 Editor visual de espacios para bares y restaurantes. El objetivo es permitir que cada local reproduzca su distribución real, coloque mesas libremente y gestione su capacidad y estado desde una interfaz clara.
 

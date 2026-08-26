@@ -1,0 +1,9 @@
+services:
+  web:
+    build:
+      context: .
+    image: salagrid:latest
+    container_name: salagrid-web
+    restart: unless-stopped
+    ports:
+      - "8083:80"

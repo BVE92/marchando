@@ -34,7 +34,7 @@ function App() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark"><LayoutDashboard size={19} /></div>
-          <div><strong>MesaReal</strong><span>Editor de espacios</span></div>
+          <div><strong>SalaGrid</strong><span>Editor de espacios</span></div>
         </div>
         <div className="venue-switcher"><span className="eyebrow">LOCAL</span><strong>La Esquina · Madrid</strong></div>
         <div className="topbar-actions">

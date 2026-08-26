@@ -276,6 +276,6 @@ export const useFloorPlanStore = create<FloorPlanState>()(
         set({ spaces: initialSpaces, activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [], layerVisibility: { furniture: true, structure: true, restricted: true }, layerLocked: { furniture: false, structure: false, restricted: false } })
       },
     }),
-    { name: 'mesareal-floor-plan-v4', partialize: ({ spaces, activeSpaceId, layerVisibility, layerLocked }) => ({ spaces, activeSpaceId, layerVisibility, layerLocked }) },
+    { name: 'salagrid-floor-plan-v1', partialize: ({ spaces, activeSpaceId, layerVisibility, layerLocked }) => ({ spaces, activeSpaceId, layerVisibility, layerLocked }) },
   ),
 )
