@@ -10,6 +10,9 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 - Edición de nombre, forma, capacidad y estado.
 - Múltiples espacios independientes para salón, terraza o plantas.
 - Paredes, puertas, columnas y barras editables.
+- Perímetro de sala redimensionable con medidas y superficie reales.
+- Distribución de sillas adaptada a mesas circulares y rectangulares.
+- Conversión entre formas con reajuste automático de dimensiones.
 - Duplicado y eliminación de elementos.
 - Historial para deshacer y rehacer.
 - Persistencia automática en el navegador.
@@ -40,7 +43,8 @@ pnpm preview
 
 ## Próximas fases
 
-1. Escala real, zoom y herramientas de alineación.
-2. Modo servicio con ocupación y reservas.
-3. API Spring Boot y PostgreSQL.
-4. Autenticación, sincronización en tiempo real y despliegue con Docker.
+1. Zoom, desplazamiento, reglas y guías inteligentes de alineación.
+2. Contornos irregulares y calibración sobre un plano o fotografía importados.
+3. Modo servicio con ocupación, reservas y unión temporal de mesas.
+4. API Spring Boot y PostgreSQL.
+5. Autenticación, sincronización en tiempo real y despliegue con Docker.

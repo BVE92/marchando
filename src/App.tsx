@@ -1,6 +1,6 @@
 import {
   Armchair, Box, BrickWall, CircleDot, Copy, DoorOpen, Grid2X2, LayoutDashboard,
-  Minus, PanelTop, Plus, Redo2, RotateCcw, Save, Square, Trash2, Undo2, Users,
+  Magnet, Minus, PanelTop, Plus, Redo2, RotateCcw, Ruler, Save, Square, Trash2, Undo2, Users,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
 import { useFloorPlanStore } from './store/floorPlanStore'
@@ -9,6 +9,9 @@ import './App.css'
 
 const shapeLabels: Record<TableShape, string> = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' }
 const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', column: 'Columna', bar: 'Barra' }
+const PIXELS_PER_METER = 48
+
+const roomArea = (width: number, height: number) => Math.round((width / PIXELS_PER_METER) * (height / PIXELS_PER_METER))
 
 function App() {
   const store = useFloorPlanStore()
@@ -38,7 +41,7 @@ function App() {
             {store.spaces.map((space) => (
               <button className={`space-card ${space.id === activeSpace.id ? 'active' : ''}`} key={space.id} onClick={() => store.setActiveSpace(space.id)}>
                 <span className="space-icon"><Grid2X2 size={18} /></span>
-                <span><strong>{space.name}</strong><small>{space.tables.length} mesas · {space.area} m²</small></span>
+                <span><strong>{space.name}</strong><small>{space.tables.length} mesas · {roomArea(space.roomWidth, space.roomHeight)} m²</small></span>
               </button>
             ))}
             <button className="space-card muted" onClick={store.addSpace}>
@@ -71,6 +74,9 @@ function App() {
           <div className="canvas-toolbar">
             <div><span className="breadcrumb">La Esquina /</span><strong> {activeSpace.name}</strong><span className="capacity-chip"><Users size={13} /> {totalSeats} plazas</span></div>
             <div className="history-actions">
+              <span className="editor-indicator"><Ruler size={14} /> 0,5 m</span>
+              <span className="editor-indicator"><Magnet size={14} /> Ajuste</span>
+              <span className="divider" />
               <button aria-label="Deshacer" disabled={!store.history.length} onClick={store.undo}><Undo2 size={18} /></button>
               <button aria-label="Rehacer" disabled={!store.future.length} onClick={store.redo}><Redo2 size={18} /></button>
               <span className="divider" />
@@ -109,7 +115,7 @@ function TableInspector({ table }: { table: FloorTable }) {
       <InspectorHeader kicker="MESA SELECCIONADA" title={table.name} />
       <TextField label="Nombre" value={table.name} onChange={(name) => update(table.id, { name })} />
       <div className="field"><span>Forma</span><div className="segmented">
-        {(Object.keys(shapeLabels) as TableShape[]).map((shape) => <button className={table.shape === shape ? 'active' : ''} key={shape} onClick={() => update(table.id, { shape })}>{shapeLabels[shape]}</button>)}
+        {(Object.keys(shapeLabels) as TableShape[]).map((shape) => <button className={table.shape === shape ? 'active' : ''} key={shape} onClick={() => changeTableShape(table, shape, update)}>{shapeLabels[shape]}</button>)}
       </div></div>
       <div className="field"><span>Comensales</span><div className="stepper">
         <button onClick={() => update(table.id, { seats: Math.max(1, table.seats - 1) })}><Minus size={17} /></button>
@@ -149,11 +155,15 @@ function SpaceInspector() {
     <>
       <div className="inspector-heading"><div><p className="panel-kicker">ESPACIO ACTIVO</p><h2>{space.name}</h2></div></div>
       <TextField label="Nombre del espacio" value={space.name} onChange={(name) => update({ name })} />
-      <label className="field"><span>Superficie aproximada</span><div className="input-suffix"><input type="number" min="1" value={space.area} onChange={(event) => update({ area: Number(event.target.value) })} /><span>m²</span></div></label>
+      <div className="field field-row room-dimensions">
+        <label><span>Ancho real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomWidth / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomWidth: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
+        <label><span>Fondo real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomHeight / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomHeight: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
+      </div>
+      <button className="room-edit-hint" onClick={() => useFloorPlanStore.getState().select({ type: 'space', id: space.id })}><Ruler size={16} /> Seleccionar perímetro para redimensionar</button>
       <div className="space-summary">
         <div><strong>{space.tables.length}</strong><span>Mesas</span></div>
         <div><strong>{space.tables.reduce((sum, table) => sum + table.seats, 0)}</strong><span>Plazas</span></div>
-        <div><strong>{space.fixtures.length}</strong><span>Elementos</span></div>
+        <div><strong>{roomArea(space.roomWidth, space.roomHeight)}</strong><span>m²</span></div>
       </div>
       <div className="help-card inspector-help"><strong>Diseña el espacio real</strong><p>Añade paredes, puertas, columnas y barras desde el panel izquierdo. Todos los elementos se pueden mover, rotar y redimensionar.</p></div>
     </>
@@ -169,6 +179,17 @@ function Dimensions({ width, height, onChange }: { width: number; height: number
     <label><span>Ancho</span><input type="number" min="8" value={Math.round(width)} onChange={(event) => onChange({ width: Number(event.target.value) })} /></label>
     <label><span>Alto</span><input type="number" min="8" value={Math.round(height)} onChange={(event) => onChange({ height: Number(event.target.value) })} /></label>
   </div>
+}
+
+function changeTableShape(table: FloorTable, shape: TableShape, update: (id: string, patch: Partial<FloorTable>) => void) {
+  const dimensions = shape === 'rectangle' ? { width: 156, height: 88 } : { width: 102, height: 102 }
+  update(table.id, {
+    shape,
+    width: dimensions.width,
+    height: dimensions.height,
+    x: table.x + (table.width - dimensions.width) / 2,
+    y: table.y + (table.height - dimensions.height) / 2,
+  })
 }
 
 function ToolButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {

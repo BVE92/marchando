@@ -31,7 +31,8 @@ export interface FloorFixture {
 export interface FloorSpace {
   id: string
   name: string
-  area: number
+  roomWidth: number
+  roomHeight: number
   tables: FloorTable[]
   fixtures: FloorFixture[]
 }
@@ -39,4 +40,5 @@ export interface FloorSpace {
 export type FloorSelection =
   | { type: 'table'; id: string }
   | { type: 'fixture'; id: string }
+  | { type: 'space'; id: string }
   | null

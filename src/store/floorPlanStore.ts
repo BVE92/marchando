@@ -6,17 +6,18 @@ const initialSpaces: FloorSpace[] = [
   {
     id: 'space-main',
     name: 'Salón principal',
-    area: 86,
+    roomWidth: 576,
+    roomHeight: 432,
     tables: [
-      { entityType: 'table', id: 'table-1', name: 'Mesa 01', shape: 'round', status: 'free', x: 120, y: 100, width: 92, height: 92, rotation: 0, seats: 4 },
-      { entityType: 'table', id: 'table-2', name: 'Mesa 02', shape: 'square', status: 'occupied', x: 320, y: 92, width: 100, height: 100, rotation: 0, seats: 4 },
-      { entityType: 'table', id: 'table-3', name: 'Mesa 03', shape: 'rectangle', status: 'reserved', x: 510, y: 100, width: 150, height: 88, rotation: 0, seats: 6 },
-      { entityType: 'table', id: 'table-4', name: 'Mesa 04', shape: 'round', status: 'free', x: 180, y: 300, width: 112, height: 112, rotation: 0, seats: 5 },
-      { entityType: 'table', id: 'table-5', name: 'Mesa 05', shape: 'rectangle', status: 'free', x: 430, y: 315, width: 170, height: 92, rotation: -8, seats: 8 },
+      { entityType: 'table', id: 'table-1', name: 'Mesa 01', shape: 'round', status: 'free', x: 100, y: 125, width: 92, height: 92, rotation: 0, seats: 4 },
+      { entityType: 'table', id: 'table-2', name: 'Mesa 02', shape: 'square', status: 'occupied', x: 270, y: 120, width: 100, height: 100, rotation: 0, seats: 4 },
+      { entityType: 'table', id: 'table-3', name: 'Mesa 03', shape: 'rectangle', status: 'reserved', x: 420, y: 130, width: 140, height: 88, rotation: 0, seats: 6 },
+      { entityType: 'table', id: 'table-4', name: 'Mesa 04', shape: 'round', status: 'free', x: 145, y: 305, width: 104, height: 104, rotation: 0, seats: 5 },
+      { entityType: 'table', id: 'table-5', name: 'Mesa 05', shape: 'rectangle', status: 'free', x: 350, y: 315, width: 160, height: 92, rotation: -5, seats: 8 },
     ],
     fixtures: [
-      { entityType: 'fixture', id: 'fixture-bar', name: 'Barra principal', kind: 'bar', x: 500, y: 465, width: 150, height: 48, rotation: 0 },
-      { entityType: 'fixture', id: 'fixture-door', name: 'Entrada', kind: 'door', x: 38, y: 220, width: 72, height: 12, rotation: 90 },
+      { entityType: 'fixture', id: 'fixture-bar', name: 'Barra principal', kind: 'bar', x: 420, y: 62, width: 140, height: 44, rotation: 0 },
+      { entityType: 'fixture', id: 'fixture-door', name: 'Entrada', kind: 'door', x: 44, y: 235, width: 72, height: 12, rotation: 90 },
     ],
   },
 ]
@@ -31,7 +32,7 @@ interface FloorPlanState {
   future: Snapshot[]
   setActiveSpace: (id: string) => void
   addSpace: () => void
-  updateActiveSpace: (patch: Partial<Pick<FloorSpace, 'name' | 'area'>>) => void
+  updateActiveSpace: (patch: Partial<Pick<FloorSpace, 'name' | 'roomWidth' | 'roomHeight'>>) => void
   select: (selection: FloorSelection) => void
   addTable: (shape: TableShape) => void
   addFixture: (kind: FixtureKind) => void
@@ -73,7 +74,8 @@ export const useFloorPlanStore = create<FloorPlanState>()(
         const space: FloorSpace = {
           id: crypto.randomUUID(),
           name: nextNumber === 1 ? 'Terraza' : `Espacio ${nextNumber + 1}`,
-          area: 40,
+          roomWidth: 480,
+          roomHeight: 336,
           tables: [],
           fixtures: [],
         }
@@ -168,6 +170,6 @@ export const useFloorPlanStore = create<FloorPlanState>()(
         set({ spaces: initialSpaces, activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [] })
       },
     }),
-    { name: 'mesareal-floor-plan-v2', partialize: ({ spaces, activeSpaceId }) => ({ spaces, activeSpaceId }) },
+    { name: 'mesareal-floor-plan-v3', partialize: ({ spaces, activeSpaceId }) => ({ spaces, activeSpaceId }) },
   ),
 )
