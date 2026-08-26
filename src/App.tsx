@@ -8,7 +8,7 @@ import { useFloorPlanStore } from './store/floorPlanStore'
 import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from './types/floorPlan'
 import './App.css'
 
-const shapeLabels: Record<TableShape, string> = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' }
+const shapeLabels: Record<TableShape, string> = { round: 'Redonda', oval: 'Ovalada', square: 'Cuadrada', rectangle: 'Rectangular' }
 const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', window: 'Ventana', column: 'Columna', bar: 'Barra', restricted: 'Zona bloqueada' }
 const PIXELS_PER_METER = 48
 
@@ -63,6 +63,7 @@ function App() {
             <p className="panel-kicker">MESAS</p>
             <div className="tool-grid">
               <ToolButton icon={<CircleDot size={20} />} label="Redonda" onClick={() => store.addTable('round')} />
+              <ToolButton icon={<CircleDot size={20} />} label="Ovalada" onClick={() => store.addTable('oval')} />
               <ToolButton icon={<Square size={20} />} label="Cuadrada" onClick={() => store.addTable('square')} />
               <ToolButton icon={<Armchair size={20} />} label="Rectangular" onClick={() => store.addTable('rectangle')} />
             </div>
@@ -141,6 +142,7 @@ function TableInspector({ table }: { table: FloorTable }) {
         <button onClick={() => update(table.id, { seats: Math.min(16, table.seats + 1) })}><Plus size={17} /></button>
       </div></div>
       <Dimensions width={table.width} height={table.height} onChange={(patch) => update(table.id, patch)} />
+      <label className="field"><span>Rotación</span><div className="range-row"><input type="range" min="-180" max="180" value={table.rotation} onChange={(event) => update(table.id, { rotation: Number(event.target.value) })} /><strong>{table.rotation}°</strong></div></label>
       <div className="field"><span>Estado de ejemplo</span><select value={table.status} onChange={(event) => update(table.id, { status: event.target.value as FloorTable['status'] })}>
         <option value="free">Libre</option><option value="occupied">Ocupada</option><option value="reserved">Reservada</option>
       </select></div>
@@ -243,7 +245,7 @@ function Dimensions({ width, height, onChange }: { width: number; height: number
 }
 
 function changeTableShape(table: FloorTable, shape: TableShape, update: (id: string, patch: Partial<FloorTable>) => void) {
-  const dimensions = shape === 'rectangle' ? { width: 156, height: 88 } : { width: 102, height: 102 }
+  const dimensions = shape === 'rectangle' ? { width: 156, height: 88 } : shape === 'oval' ? { width: 136, height: 92 } : { width: 102, height: 102 }
   update(table.id, {
     shape,
     width: dimensions.width,

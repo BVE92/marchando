@@ -5,8 +5,10 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 ## Prototipo actual
 
 - Plano 2D responsive con cuadrícula.
-- Mesas redondas, cuadradas y rectangulares.
-- Arrastrar, redimensionar y rotar mesas.
+- Mesas redondas, ovaladas, cuadradas y rectangulares.
+- Redimensionado libre por ancho y alto mediante ocho tiradores, sin proporciones forzadas.
+- Conversión automática entre círculo y óvalo, y entre cuadrado y rectángulo.
+- Arrastrar, redimensionar y rotar mesas y elementos estructurales.
 - Edición de nombre, forma, capacidad y estado.
 - Múltiples espacios independientes para salón, terraza o plantas.
 - Paredes, puertas, columnas y barras editables.

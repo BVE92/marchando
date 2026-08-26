@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
-import { Circle, Group, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva'
+import { Circle, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva'
 import { useFloorPlanStore } from '../store/floorPlanStore'
 import type { FloorFixture, FloorSpace, FloorTable } from '../types/floorPlan'
 
@@ -130,9 +130,8 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
             ref={transformerRef}
             rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#741f2d" borderDash={[5, 4]}
             anchorFill="#ffffff" anchorStroke="#151713" anchorSize={9}
-            enabledAnchors={selection?.type === 'space'
-              ? ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']
-              : ['top-left', 'top-right', 'bottom-left', 'bottom-right']}
+            keepRatio={false}
+            enabledAnchors={['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']}
             boundBoxFunc={(oldBox, newBox) => {
               const minimum = selection?.type === 'space' ? 192 : 8
               return newBox.width < minimum || newBox.height < minimum ? oldBox : newBox
@@ -251,13 +250,12 @@ function TableNode({ table, selected, setRef, onSelect, onChange, locked, collis
   table: FloorTable; selected: boolean; locked: boolean; collision: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorTable>) => void; onSmartDrag: (node: Konva.Group) => void; onDragFinish: () => void
 }) {
   const colors = STATUS_COLORS[table.status]
-  const radius = Math.min(table.width, table.height) / 2
   const seats = chairPositions(table)
   return (
     <InteractiveGroup entity={table} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked} onSmartDrag={onSmartDrag} onDragFinish={onDragFinish}>
       {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fill="#c9cbc5" stroke="#959990" strokeWidth={1} />)}
-      {table.shape === 'round'
-        ? <Circle x={table.width / 2} y={table.height / 2} radius={radius} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />
+      {table.shape === 'round' || table.shape === 'oval'
+        ? <Ellipse x={table.width / 2} y={table.height / 2} radiusX={table.width / 2} radiusY={table.height / 2} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />
         : <Rect width={table.width} height={table.height} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} cornerRadius={table.shape === 'square' ? 10 : 14} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />}
       <Text y={table.height / 2 - 17} width={table.width} text={table.name} align="center" fontSize={14} fontStyle="bold" fill="#282b26" />
       <Rect x={table.width / 2 - 18} y={table.height / 2 + 5} width={36} height={20} fill={colors.badge} cornerRadius={10} />
@@ -288,7 +286,7 @@ function tableHasClearanceConflict(table: FloorTable, tables: FloorTable[]) {
 
 function chairPositions(table: FloorTable) {
   const offset = 14
-  if (table.shape === 'round') {
+  if (table.shape === 'round' || table.shape === 'oval') {
     return Array.from({ length: table.seats }, (_, index) => {
       const angle = (Math.PI * 2 * index) / table.seats - Math.PI / 2
       return { x: table.width / 2 + Math.cos(angle) * (table.width / 2 + offset), y: table.height / 2 + Math.sin(angle) * (table.height / 2 + offset) }

@@ -62,6 +62,8 @@ interface FloorPlanState {
 
 const tableSize = (shape: TableShape) => shape === 'rectangle'
   ? { width: 150, height: 86, seats: 6 }
+  : shape === 'oval'
+    ? { width: 132, height: 92, seats: 6 }
   : { width: 96, height: 96, seats: 4 }
 
 const fixtureDefaults: Record<FixtureKind, Pick<FloorFixture, 'name' | 'width' | 'height'>> = {
@@ -196,7 +198,17 @@ export const useFloorPlanStore = create<FloorPlanState>()(
       updateTable: (id, patch, recordHistory = true) => {
         const { spaces, activeSpaceId, history, future } = get()
         set({
-          spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, tables: space.tables.map((table) => table.id === id ? { ...table, ...patch } : table) })),
+          spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, tables: space.tables.map((table) => {
+            if (table.id !== id) return table
+            const next = { ...table, ...patch }
+            if ('width' in patch || 'height' in patch) {
+              const isProportional = Math.abs(next.width - next.height) <= 4
+              next.shape = next.shape === 'round' || next.shape === 'oval'
+                ? (isProportional ? 'round' : 'oval')
+                : (isProportional ? 'square' : 'rectangle')
+            }
+            return next
+          }) })),
           history: recordHistory ? [...history, spaces] : history, future: recordHistory ? [] : future,
         })
       },

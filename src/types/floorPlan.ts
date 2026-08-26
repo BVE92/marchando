@@ -1,4 +1,4 @@
-export type TableShape = 'round' | 'square' | 'rectangle'
+export type TableShape = 'round' | 'oval' | 'square' | 'rectangle'
 export type TableStatus = 'free' | 'occupied' | 'reserved'
 export type FixtureKind = 'wall' | 'door' | 'window' | 'column' | 'bar' | 'restricted'
 export type OutlinePreset = 'rectangle' | 'l-shape' | 'u-shape' | 'trapezoid' | 'cut-corner'
