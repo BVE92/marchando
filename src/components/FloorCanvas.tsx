@@ -17,9 +17,10 @@ const STATUS_COLORS = {
 export function FloorCanvas({ space }: { space: FloorSpace }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
+  const verticalGuideRef = useRef<Konva.Line>(null)
+  const horizontalGuideRef = useRef<Konva.Line>(null)
   const entityRefs = useRef<Record<string, Konva.Group>>({})
   const [size, setSize] = useState({ width: 900, height: 620 })
-  const [guides, setGuides] = useState<{ vertical?: number; horizontal?: number }>({})
   const selection = useFloorPlanStore((state) => state.selection)
   const select = useFloorPlanStore((state) => state.select)
   const updateTable = useFloorPlanStore((state) => state.updateTable)
@@ -70,7 +71,16 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
     const horizontal = Math.abs(nearestY - centerY) <= 8 ? nearestY : undefined
     if (vertical !== undefined) node.x(vertical - table.width / 2)
     if (horizontal !== undefined) node.y(horizontal - table.height / 2)
-    setGuides({ vertical, horizontal })
+    verticalGuideRef.current?.x(vertical ?? 0)
+    verticalGuideRef.current?.visible(vertical !== undefined)
+    horizontalGuideRef.current?.y(horizontal ?? 0)
+    horizontalGuideRef.current?.visible(horizontal !== undefined)
+    verticalGuideRef.current?.getLayer()?.batchDraw()
+  }
+  const hideGuides = () => {
+    verticalGuideRef.current?.visible(false)
+    horizontalGuideRef.current?.visible(false)
+    verticalGuideRef.current?.getLayer()?.batchDraw()
   }
 
   return (
@@ -109,14 +119,14 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
               locked={layerLocked.furniture}
               collision={tableHasClearanceConflict(table, space.tables)}
               onSmartDrag={(node) => smartAlignTable(table, node)}
-              onDragFinish={() => setGuides({})}
+              onDragFinish={hideGuides}
             />
           ))}
-          {guides.vertical !== undefined && <Line points={[guides.vertical, 0, guides.vertical, stageHeight]} stroke="#d4942f" strokeWidth={1} dash={[5, 4]} listening={false} />}
-          {guides.horizontal !== undefined && <Line points={[0, guides.horizontal, stageWidth, guides.horizontal]} stroke="#d4942f" strokeWidth={1} dash={[5, 4]} listening={false} />}
+          <Line ref={verticalGuideRef} points={[0, 0, 0, stageHeight]} stroke="#bd8a38" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
+          <Line ref={horizontalGuideRef} points={[0, 0, stageWidth, 0]} stroke="#bd8a38" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
           <Transformer
             ref={transformerRef}
-            rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#173f36" borderDash={[5, 4]}
+            rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#741f2d" borderDash={[5, 4]}
             anchorFill="#ffffff" anchorStroke="#151713" anchorSize={9}
             enabledAnchors={selection?.type === 'space'
               ? ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']
@@ -156,11 +166,11 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChan
     >
       {space.outlineMode === 'rectangle' ? <Rect
         name="floor-background" width={space.roomWidth} height={space.roomHeight} fill="#fffdf7"
-        stroke={selected ? '#1d745b' : '#777d73'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
+        stroke={selected ? '#7a1f2b' : '#777d73'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
         shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
       /> : <Line
         name="floor-background" points={space.outline.flatMap((point) => [point.x, point.y])} closed fill="#fffdf7"
-        stroke={selected ? '#1d745b' : '#777d73'} strokeWidth={selected ? 4 : 3}
+        stroke={selected ? '#7a1f2b' : '#777d73'} strokeWidth={selected ? 4 : 3}
         shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
       />}
       <Line points={[0, -13, space.roomWidth, -13]} stroke="#858b82" strokeWidth={1} />
@@ -172,7 +182,7 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChan
       <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#858b82" strokeWidth={1} />
       <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#5f655d" rotation={-90} />
       {space.outlineMode === 'custom' && selected && space.outline.map((point, index) => <Circle
-        key={index} x={point.x} y={point.y} radius={8} fill="#f0c36d" stroke="#173f36" strokeWidth={2} draggable
+        key={index} x={point.x} y={point.y} radius={8} fill="#e0ad5c" stroke="#6f1827" strokeWidth={2} draggable
         onDragEnd={(event) => onPointChange(index, { x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
       />)}
     </Group>
@@ -220,13 +230,13 @@ function InteractiveGroup({ entity, setRef, onSelect, onChange, children, locked
 function FixtureNode({ fixture, selected, setRef, onSelect, onChange, locked }: {
   fixture: FloorFixture; selected: boolean; locked: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorFixture>) => void
 }) {
-  const common = { stroke: selected ? '#1d745b' : '#62675f', strokeWidth: selected ? 3 : 2 }
+  const common = { stroke: selected ? '#7a1f2b' : '#62675f', strokeWidth: selected ? 3 : 2 }
   return (
     <InteractiveGroup entity={fixture} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked}>
       {fixture.kind === 'wall' && <Rect width={fixture.width} height={fixture.height} fill="#656961" {...common} />}
       {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fill="#d4d6d0" cornerRadius={3} {...common} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a5a9a1" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a5a9a1" /></>}
       {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fill="#d9d3c8" cornerRadius={6} {...common} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#68655e" letterSpacing={1.5} /></>}
-      {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#1d745b" strokeWidth={3} /></>}
+      {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#7a1f2b" strokeWidth={3} /></>}
       {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.09)" stroke="#b54e43" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(181,78,67,.25)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#9e443b" /></>}
     </InteractiveGroup>
   )
