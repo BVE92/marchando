@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { FixtureKind, FloorFixture, FloorPoint, FloorSelection, FloorSpace, FloorTable, LayerId, TableShape } from '../types/floorPlan'
+import type { FixtureKind, FloorFixture, FloorPoint, FloorSelection, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from '../types/floorPlan'
 
 const initialSpaces: FloorSpace[] = [
   {
@@ -41,6 +41,8 @@ interface FloorPlanState {
   makeCustomOutline: () => void
   updateOutlinePoint: (index: number, point: FloorPoint) => void
   addOutlinePoint: () => void
+  removeOutlinePoint: (index: number) => void
+  applyOutlinePreset: (preset: OutlinePreset) => void
   resetOutline: () => void
   toggleLayerVisibility: (layer: LayerId) => void
   toggleLayerLocked: (layer: LayerId) => void
@@ -65,6 +67,7 @@ const tableSize = (shape: TableShape) => shape === 'rectangle'
 const fixtureDefaults: Record<FixtureKind, Pick<FloorFixture, 'name' | 'width' | 'height'>> = {
   wall: { name: 'Pared', width: 180, height: 12 },
   door: { name: 'Puerta', width: 78, height: 12 },
+  window: { name: 'Ventana', width: 96, height: 8 },
   column: { name: 'Columna', width: 42, height: 42 },
   bar: { name: 'Barra', width: 170, height: 54 },
   restricted: { name: 'Zona no transitable', width: 150, height: 90 },
@@ -102,7 +105,14 @@ export const useFloorPlanStore = create<FloorPlanState>()(
       },
       updateActiveSpace: (patch) => {
         const { spaces, activeSpaceId, history } = get()
-        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, ...patch })), history: [...history, spaces], future: [] })
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => {
+          const nextWidth = patch.roomWidth ?? space.roomWidth
+          const nextHeight = patch.roomHeight ?? space.roomHeight
+          const outline = space.outlineMode === 'custom' && (patch.roomWidth || patch.roomHeight)
+            ? space.outline.map((point) => ({ x: point.x * (nextWidth / space.roomWidth), y: point.y * (nextHeight / space.roomHeight) }))
+            : space.outline
+          return { ...space, ...patch, outline }
+        }), history: [...history, spaces], future: [] })
       },
       makeCustomOutline: () => {
         const { spaces, activeSpaceId, history } = get()
@@ -129,6 +139,26 @@ export const useFloorPlanStore = create<FloorPlanState>()(
           outline.splice(longestIndex + 1, 0, { x: Math.round((start.x + end.x) / 2), y: Math.round((start.y + end.y) / 2) })
           return { ...space, outline }
         }), history: [...history, spaces], future: [] })
+      },
+      removeOutlinePoint: (index) => {
+        const { spaces, activeSpaceId, history } = get()
+        const active = spaces.find((space) => space.id === activeSpaceId)
+        if (!active || active.outline.length <= 3) return
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => ({ ...space, outline: space.outline.filter((_, itemIndex) => itemIndex !== index) })), history: [...history, spaces], future: [] })
+      },
+      applyOutlinePreset: (preset) => {
+        const { spaces, activeSpaceId, history } = get()
+        set({ spaces: updateSpace(spaces, activeSpaceId, (space) => {
+          if (preset === 'rectangle') return { ...space, outlineMode: 'rectangle', outline: [] }
+          const w = space.roomWidth; const h = space.roomHeight
+          const presets: Record<Exclude<OutlinePreset, 'rectangle'>, FloorPoint[]> = {
+            'l-shape': [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h * .48 }, { x: w * .58, y: h * .48 }, { x: w * .58, y: h }, { x: 0, y: h }],
+            'u-shape': [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: w * .72, y: h }, { x: w * .72, y: h * .42 }, { x: w * .28, y: h * .42 }, { x: w * .28, y: h }, { x: 0, y: h }],
+            trapezoid: [{ x: w * .14, y: 0 }, { x: w * .86, y: 0 }, { x: w, y: h }, { x: 0, y: h }],
+            'cut-corner': [{ x: w * .18, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }, { x: 0, y: h * .18 }],
+          }
+          return { ...space, outlineMode: 'custom', outline: presets[preset].map((point) => ({ x: Math.round(point.x / 24) * 24, y: Math.round(point.y / 24) * 24 })) }
+        }), selection: { type: 'space', id: activeSpaceId }, history: [...history, spaces], future: [] })
       },
       resetOutline: () => {
         const { spaces, activeSpaceId, history } = get()

@@ -1,6 +1,7 @@
 export type TableShape = 'round' | 'square' | 'rectangle'
 export type TableStatus = 'free' | 'occupied' | 'reserved'
-export type FixtureKind = 'wall' | 'door' | 'column' | 'bar' | 'restricted'
+export type FixtureKind = 'wall' | 'door' | 'window' | 'column' | 'bar' | 'restricted'
+export type OutlinePreset = 'rectangle' | 'l-shape' | 'u-shape' | 'trapezoid' | 'cut-corner'
 export type LayerId = 'furniture' | 'structure' | 'restricted'
 
 export interface FloorPoint { x: number; y: number }

@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import {
-  Armchair, Ban, Box, BrickWall, CircleDot, Copy, DoorOpen, Eye, EyeOff, Grid2X2, LayoutDashboard,
+  AppWindow, Armchair, Ban, Box, BrickWall, CircleDot, Copy, DoorOpen, Eye, EyeOff, Grid2X2, LayoutDashboard,
   Layers3, Lock, Magnet, Minus, PanelTop, Plus, Redo2, RotateCcw, Ruler, Save, Square, Trash2, Undo2, Unlock, Users,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
 import { useFloorPlanStore } from './store/floorPlanStore'
-import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, TableShape } from './types/floorPlan'
+import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from './types/floorPlan'
 import './App.css'
 
 const shapeLabels: Record<TableShape, string> = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' }
-const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', column: 'Columna', bar: 'Barra', restricted: 'Zona bloqueada' }
+const fixtureLabels: Record<FixtureKind, string> = { wall: 'Pared', door: 'Puerta', window: 'Ventana', column: 'Columna', bar: 'Barra', restricted: 'Zona bloqueada' }
 const PIXELS_PER_METER = 48
 
 const roomArea = (width: number, height: number) => Math.round((width / PIXELS_PER_METER) * (height / PIXELS_PER_METER))
@@ -73,6 +73,7 @@ function App() {
             <div className="tool-grid compact-tools">
               <ToolButton icon={<BrickWall size={20} />} label="Pared" onClick={() => store.addFixture('wall')} />
               <ToolButton icon={<DoorOpen size={20} />} label="Puerta" onClick={() => store.addFixture('door')} />
+              <ToolButton icon={<AppWindow size={20} />} label="Ventana" onClick={() => store.addFixture('window')} />
               <ToolButton icon={<Box size={20} />} label="Columna" onClick={() => store.addFixture('column')} />
               <ToolButton icon={<PanelTop size={20} />} label="Barra" onClick={() => store.addFixture('bar')} />
               <ToolButton icon={<Ban size={20} />} label="Zona bloqueada" onClick={() => store.addFixture('restricted')} />
@@ -168,6 +169,7 @@ function SpaceInspector() {
   const spaces = useFloorPlanStore((state) => state.spaces)
   const activeSpaceId = useFloorPlanStore((state) => state.activeSpaceId)
   const update = useFloorPlanStore((state) => state.updateActiveSpace)
+  const applyPreset = useFloorPlanStore((state) => state.applyOutlinePreset)
   const space = spaces.find((item) => item.id === activeSpaceId) ?? spaces[0]
   return (
     <>
@@ -178,13 +180,14 @@ function SpaceInspector() {
         <label><span>Fondo real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomHeight / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomHeight: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
       </div>
       <button className="room-edit-hint" onClick={() => useFloorPlanStore.getState().select({ type: 'space', id: space.id })}><Ruler size={16} /> Seleccionar perímetro para redimensionar</button>
-      <div className="outline-actions">
-        {space.outlineMode === 'rectangle' ? (
-          <button onClick={useFloorPlanStore.getState().makeCustomOutline}>Convertir en contorno libre</button>
-        ) : (
-          <><button onClick={useFloorPlanStore.getState().addOutlinePoint}>Añadir esquina</button><button onClick={useFloorPlanStore.getState().resetOutline}>Volver a rectángulo</button></>
-        )}
-      </div>
+      <div className="field room-presets"><span>Forma inicial</span><div className="preset-grid">
+        <PresetButton label="Rectángulo" preset="rectangle" onClick={applyPreset} />
+        <PresetButton label="Forma L" preset="l-shape" onClick={applyPreset} />
+        <PresetButton label="Forma U" preset="u-shape" onClick={applyPreset} />
+        <PresetButton label="Trapecio" preset="trapezoid" onClick={applyPreset} />
+        <PresetButton label="Esquina cortada" preset="cut-corner" onClick={applyPreset} />
+      </div></div>
+      {space.outlineMode === 'custom' && <div className="outline-actions"><button onClick={useFloorPlanStore.getState().addOutlinePoint}>Añadir esquina</button><button onClick={useFloorPlanStore.getState().resetOutline}>Volver a rectángulo</button></div>}
       <div className="space-summary">
         <div><strong>{space.tables.length}</strong><span>Mesas</span></div>
         <div><strong>{space.tables.reduce((sum, table) => sum + table.seats, 0)}</strong><span>Plazas</span></div>
@@ -193,6 +196,10 @@ function SpaceInspector() {
       <div className="help-card inspector-help"><strong>Diseña el espacio real</strong><p>Añade paredes, puertas, columnas y barras desde el panel izquierdo. Todos los elementos se pueden mover, rotar y redimensionar.</p></div>
     </>
   )
+}
+
+function PresetButton({ label, preset, onClick }: { label: string; preset: OutlinePreset; onClick: (preset: OutlinePreset) => void }) {
+  return <button onClick={() => onClick(preset)}><span className={`preset-shape ${preset}`} />{label}</button>
 }
 
 function LayerRow({ id, label }: { id: LayerId; label: string }) {

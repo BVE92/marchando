@@ -27,6 +27,7 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
   const updateFixture = useFloorPlanStore((state) => state.updateFixture)
   const updateActiveSpace = useFloorPlanStore((state) => state.updateActiveSpace)
   const updateOutlinePoint = useFloorPlanStore((state) => state.updateOutlinePoint)
+  const removeOutlinePoint = useFloorPlanStore((state) => state.removeOutlinePoint)
   const layerVisibility = useFloorPlanStore((state) => state.layerVisibility)
   const layerLocked = useFloorPlanStore((state) => state.layerLocked)
 
@@ -95,6 +96,7 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
             onSelect={() => select({ type: 'space', id: space.id })}
             onChange={(patch) => updateActiveSpace(patch)}
             onPointChange={updateOutlinePoint}
+            onPointRemove={removeOutlinePoint}
           />
           {space.tableGroups.map((group) => <TableGroupLink key={group.id} group={group} tables={space.tables} visible={layerVisibility.furniture} />)}
           {space.fixtures.filter((fixture) => layerVisibility[fixture.kind === 'restricted' ? 'restricted' : 'structure']).map((fixture) => (
@@ -142,13 +144,14 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
   )
 }
 
-function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChange }: {
+function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChange, onPointRemove }: {
   space: FloorSpace
   selected: boolean
   setRef: (node: Konva.Group | null) => void
   onSelect: () => void
   onChange: (patch: { roomWidth?: number; roomHeight?: number }) => void
   onPointChange: (index: number, point: { x: number; y: number }) => void
+  onPointRemove: (index: number) => void
 }) {
   const widthLabel = `${(space.roomWidth / PIXELS_PER_METER).toFixed(1)} m`
   const heightLabel = `${(space.roomHeight / PIXELS_PER_METER).toFixed(1)} m`
@@ -184,6 +187,7 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChan
       {space.outlineMode === 'custom' && selected && space.outline.map((point, index) => <Circle
         key={index} x={point.x} y={point.y} radius={8} fill="#e0ad5c" stroke="#6f1827" strokeWidth={2} draggable
         onDragEnd={(event) => onPointChange(index, { x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
+        onDblClick={() => onPointRemove(index)} onDblTap={() => onPointRemove(index)}
       />)}
     </Group>
   )
@@ -237,6 +241,7 @@ function FixtureNode({ fixture, selected, setRef, onSelect, onChange, locked }: 
       {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fill="#d4d6d0" cornerRadius={3} {...common} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a5a9a1" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a5a9a1" /></>}
       {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fill="#d9d3c8" cornerRadius={6} {...common} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#68655e" letterSpacing={1.5} /></>}
       {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#7a1f2b" strokeWidth={3} /></>}
+      {fixture.kind === 'window' && <><Rect width={fixture.width} height={fixture.height} fill="#dcecf0" stroke={selected ? '#7a1f2b' : '#57808a'} strokeWidth={selected ? 3 : 2} /><Line points={[4, fixture.height / 2, fixture.width - 4, fixture.height / 2]} stroke="#ffffff" strokeWidth={2} /></>}
       {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.09)" stroke="#b54e43" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(181,78,67,.25)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#9e443b" /></>}
     </InteractiveGroup>
   )

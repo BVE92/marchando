@@ -14,6 +14,9 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 - Distribución de sillas adaptada a mesas circulares y rectangulares.
 - Conversión entre formas con reajuste automático de dimensiones.
 - Contornos libres con esquinas arrastrables y cálculo de superficie poligonal.
+- Plantillas rectangulares, en L, en U, trapezoidales y con esquina recortada.
+- Vértices eliminables mediante doble clic y contornos escalables por medidas.
+- Puertas y ventanas como elementos estructurales independientes.
 - Capas independientes y bloqueables para mobiliario, estructura y zonas no transitables.
 - Guías inteligentes de alineación y avisos de separación mínima.
 - Uniones temporales de mesas separadas del diseño original.

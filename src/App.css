@@ -95,6 +95,15 @@ button { cursor: pointer; }
 .room-edit-hint { width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: -8px; padding: 10px; color: #7a1f2b; background: #fbf0f2; border: 1px dashed #d6a1ab; border-radius: 8px; font-size: 10px; font-weight: 700; }
 .outline-actions { display: flex; gap: 7px; margin-top: 8px; }
 .outline-actions button { flex: 1; padding: 8px; color: #555c54; background: #fff; border: 1px solid #d9ddd5; border-radius: 7px; font-size: 9px; font-weight: 700; }
+.room-presets { margin-top: 17px; }
+.preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.preset-grid button { min-height: 48px; display: flex; align-items: center; gap: 7px; padding: 7px; color: #5f625d; background: #fff; border: 1px solid #dddeda; border-radius: 8px; font-size: 9px; font-weight: 700; text-align: left; }
+.preset-grid button:hover { color: #7a1f2b; border-color: #c78a95; background: #fff7f8; }
+.preset-shape { width: 25px; height: 22px; flex: 0 0 auto; display: block; background: #f3e5e8; border: 2px solid #8a3442; }
+.preset-shape.l-shape { clip-path: polygon(0 0,100% 0,100% 45%,55% 45%,55% 100%,0 100%); }
+.preset-shape.u-shape { clip-path: polygon(0 0,100% 0,100% 100%,72% 100%,72% 42%,28% 42%,28% 100%,0 100%); }
+.preset-shape.trapezoid { clip-path: polygon(16% 0,84% 0,100% 100%,0 100%); }
+.preset-shape.cut-corner { clip-path: polygon(18% 0,100% 0,100% 100%,0 100%,0 18%); }
 .layer-row { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 9px 0 11px; background: #f8f8f4; border: 1px solid #e2e4de; border-radius: 8px; }
 .layer-row + .layer-row { margin-top: 5px; }
 .layer-row > span { color: #555b53; font-size: 11px; font-weight: 700; }
