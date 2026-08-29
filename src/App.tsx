@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import {
-  AppWindow, Armchair, Ban, Box, BrickWall, CircleDot, Copy, DoorOpen, Eye, EyeOff, Grid2X2, LayoutDashboard,
-  Layers3, Lock, Magnet, Minus, PanelTop, Plus, Redo2, RotateCcw, Ruler, Save, Square, Trash2, Undo2, Unlock, Users,
+  AppWindow, Armchair, Ban, Box, BrickWall, Building2, CheckCircle2, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
+  Grid2X2, LayoutDashboard, Layers3, Lock, Magnet, Minus, MousePointer2, PanelTop, Play, Plus, Redo2, RotateCcw, Ruler,
+  Save, Sparkles, Square, Trash2, Undo2, Unlock, Users,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
 import { useFloorPlanStore } from './store/floorPlanStore'
@@ -34,32 +35,41 @@ function App() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark"><LayoutDashboard size={19} /></div>
-          <div><strong>SalaGrid</strong><span>Editor de espacios</span></div>
+          <div className="brand-copy"><span className="brand-overline">HOSPITALITY FLOOR STUDIO</span><strong>SalaGrid</strong><span>Editor profesional de espacios</span></div>
         </div>
-        <div className="venue-switcher"><span className="eyebrow">{import.meta.env.DEV ? 'LOCAL' : 'DEMO'}</span><strong>La Esquina · Madrid</strong></div>
+        <div className="venue-switcher">
+          <span className="venue-icon"><Building2 size={18} /></span>
+          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>Salón principal · Plano operativo</small></div>
+          <ChevronDown size={16} />
+        </div>
         <div className="topbar-actions">
-          <div className="save-state"><Save size={15} /> Guardado automático</div>
-          <button className="button button-primary">Vista de servicio</button>
+          <div className="save-state"><span className="save-pulse" /><div><strong>Todo guardado</strong><small><Save size={11} /> Sincronización automática</small></div></div>
+          <button className="button button-primary"><Play size={14} fill="currentColor" /> Vista de servicio</button>
         </div>
       </header>
 
       <main className="workspace">
         <aside className="left-panel">
-          <section>
+          <div className="panel-intro">
+            <span className="panel-intro-icon"><Sparkles size={15} /></span>
+            <div><span>ESTUDIO DE PLANO</span><strong>Biblioteca del local</strong><small>Arrastra, combina y adapta cada elemento</small></div>
+          </div>
+          <section className="panel-section spaces-section">
             <p className="panel-kicker">ESPACIOS</p>
             {store.spaces.map((space) => (
               <button className={`space-card ${space.id === activeSpace.id ? 'active' : ''}`} key={space.id} onClick={() => store.setActiveSpace(space.id)}>
                 <span className="space-icon"><Grid2X2 size={18} /></span>
-                <span><strong>{space.name}</strong><small>{space.tables.length} mesas · {spaceArea(space)} m²</small></span>
+                <span className="space-copy"><strong>{space.name}</strong><small>{space.tables.length} mesas · {spaceArea(space)} m²</small></span>
+                <span className="space-state">{space.id === activeSpace.id ? 'ACTIVO' : 'ABRIR'}</span>
               </button>
             ))}
             <button className="space-card muted" onClick={store.addSpace}>
               <span className="space-icon"><Plus size={18} /></span>
-              <span><strong>Crear otro espacio</strong><small>Terraza, barra, planta…</small></span>
+              <span className="space-copy"><strong>Crear otro espacio</strong><small>Terraza, barra, planta…</small></span>
             </button>
           </section>
 
-          <section>
+          <section className="panel-section">
             <p className="panel-kicker">MESAS</p>
             <div className="tool-grid">
               <ToolButton icon={<CircleDot size={20} />} label="Redonda" onClick={() => store.addTable('round')} />
@@ -69,7 +79,7 @@ function App() {
             </div>
           </section>
 
-          <section>
+          <section className="panel-section">
             <p className="panel-kicker">ESTRUCTURA</p>
             <div className="tool-grid compact-tools">
               <ToolButton icon={<BrickWall size={20} />} label="Pared" onClick={() => store.addFixture('wall')} />
@@ -81,7 +91,7 @@ function App() {
             </div>
           </section>
 
-          <section>
+          <section className="panel-section layer-section">
             <p className="panel-kicker"><Layers3 size={12} /> CAPAS</p>
             <LayerRow id="furniture" label="Mobiliario" />
             <LayerRow id="structure" label="Estructura" />
@@ -91,7 +101,7 @@ function App() {
 
         <section className="canvas-area">
           <div className="canvas-toolbar">
-            <div><span className="breadcrumb">La Esquina /</span><strong> {activeSpace.name}</strong><span className="capacity-chip"><Users size={13} /> {totalSeats} plazas</span></div>
+            <div className="canvas-context"><span className="editor-mode"><MousePointer2 size={12} /> EDICIÓN</span><span className="breadcrumb">La Esquina /</span><strong>{activeSpace.name}</strong><span className="capacity-chip"><Users size={13} /> {totalSeats} plazas</span></div>
             <div className="history-actions">
               <span className="editor-indicator"><Ruler size={14} /> 0,5 m</span>
               <span className="editor-indicator"><Magnet size={14} /> Ajuste</span>
@@ -104,12 +114,13 @@ function App() {
           </div>
           <FloorCanvas space={activeSpace} />
           <div className="canvas-status">
-            <span><i className="status-dot free" /> Libre</span><span><i className="status-dot occupied" /> Ocupada</span><span><i className="status-dot reserved" /> Reservada</span>
+            <strong>LEYENDA</strong><span><i className="status-dot free" /> Libre</span><span><i className="status-dot occupied" /> Ocupada</span><span><i className="status-dot reserved" /> Reservada</span>
           </div>
         </section>
 
         <aside className="right-panel">
-          {selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}
+          <div className="inspector-meta"><span>PROPIEDADES</span><span><CheckCircle2 size={12} /> Actualización en directo</span></div>
+          <div className="inspector-content">{selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}</div>
         </aside>
       </main>
     </div>
@@ -209,7 +220,7 @@ function LayerRow({ id, label }: { id: LayerId; label: string }) {
   const locked = useFloorPlanStore((state) => state.layerLocked[id])
   const toggleVisible = useFloorPlanStore((state) => state.toggleLayerVisibility)
   const toggleLocked = useFloorPlanStore((state) => state.toggleLayerLocked)
-  return <div className="layer-row"><span>{label}</span><div>
+  return <div className="layer-row"><span><i className={`layer-swatch ${id}`} />{label}</span><div>
     <button aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${label}`} onClick={() => toggleVisible(id)}>{visible ? <Eye size={15} /> : <EyeOff size={15} />}</button>
     <button aria-label={`${locked ? 'Desbloquear' : 'Bloquear'} ${label}`} onClick={() => toggleLocked(id)}>{locked ? <Lock size={14} /> : <Unlock size={14} />}</button>
   </div></div>
@@ -256,7 +267,7 @@ function changeTableShape(table: FloorTable, shape: TableShape, update: (id: str
 }
 
 function ToolButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button className="tool-button" onClick={onClick}>{icon}<span>{label}</span></button>
+  return <button className="tool-button" onClick={onClick}><span className="tool-icon">{icon}</span><span>{label}</span><small>Añadir al plano</small></button>
 }
 
 export default App

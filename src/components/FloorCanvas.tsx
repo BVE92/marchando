@@ -49,8 +49,14 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
     const lines = []
     const width = Math.max(size.width, space.roomWidth + 112)
     const height = Math.max(size.height, space.roomHeight + 112)
-    for (let x = 0; x < width; x += GRID_SIZE) lines.push(<Line key={`v-${x}`} points={[x, 0, x, height]} stroke="#e3e6df" strokeWidth={1} />)
-    for (let y = 0; y < height; y += GRID_SIZE) lines.push(<Line key={`h-${y}`} points={[0, y, width, y]} stroke="#e3e6df" strokeWidth={1} />)
+    for (let x = 0; x < width; x += GRID_SIZE) {
+      const major = x % (GRID_SIZE * 5) === 0
+      lines.push(<Line key={`v-${x}`} points={[x, 0, x, height]} stroke={major ? '#c8c5bc' : '#deddd5'} strokeWidth={major ? 1.2 : .7} opacity={major ? .72 : .8} />)
+    }
+    for (let y = 0; y < height; y += GRID_SIZE) {
+      const major = y % (GRID_SIZE * 5) === 0
+      lines.push(<Line key={`h-${y}`} points={[0, y, width, y]} stroke={major ? '#c8c5bc' : '#deddd5'} strokeWidth={major ? 1.2 : .7} opacity={major ? .72 : .8} />)
+    }
     return lines
   }, [size, space.roomHeight, space.roomWidth])
 
@@ -168,21 +174,21 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChan
     >
       {space.outlineMode === 'rectangle' ? <Rect
         name="floor-background" width={space.roomWidth} height={space.roomHeight} fill="#fffdf7"
-        stroke={selected ? '#7a1f2b' : '#777d73'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
-        shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
+        stroke={selected ? '#762131' : '#5f5a52'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
+        shadowColor="#3b1b20" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
       /> : <Line
         name="floor-background" points={space.outline.flatMap((point) => [point.x, point.y])} closed fill="#fffdf7"
-        stroke={selected ? '#7a1f2b' : '#777d73'} strokeWidth={selected ? 4 : 3}
-        shadowColor="#26342e" shadowBlur={14} shadowOpacity={.12} shadowOffsetY={5}
+        stroke={selected ? '#762131' : '#5f5a52'} strokeWidth={selected ? 4 : 3}
+        shadowColor="#3b1b20" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
       />}
-      <Line points={[0, -13, space.roomWidth, -13]} stroke="#858b82" strokeWidth={1} />
-      <Line points={[0, -18, 0, -8]} stroke="#858b82" strokeWidth={1} />
-      <Line points={[space.roomWidth, -18, space.roomWidth, -8]} stroke="#858b82" strokeWidth={1} />
-      <Text x={space.roomWidth / 2 - 32} y={-31} width={64} text={widthLabel} align="center" fontSize={10} fontStyle="bold" fill="#5f655d" />
-      <Line points={[-13, 0, -13, space.roomHeight]} stroke="#858b82" strokeWidth={1} />
-      <Line points={[-18, 0, -8, 0]} stroke="#858b82" strokeWidth={1} />
-      <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#858b82" strokeWidth={1} />
-      <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#5f655d" rotation={-90} />
+      <Line points={[0, -13, space.roomWidth, -13]} stroke="#a87528" strokeWidth={1} />
+      <Line points={[0, -18, 0, -8]} stroke="#a87528" strokeWidth={1} />
+      <Line points={[space.roomWidth, -18, space.roomWidth, -8]} stroke="#a87528" strokeWidth={1} />
+      <Text x={space.roomWidth / 2 - 32} y={-31} width={64} text={widthLabel} align="center" fontSize={10} fontStyle="bold" fill="#6d2633" />
+      <Line points={[-13, 0, -13, space.roomHeight]} stroke="#a87528" strokeWidth={1} />
+      <Line points={[-18, 0, -8, 0]} stroke="#a87528" strokeWidth={1} />
+      <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#a87528" strokeWidth={1} />
+      <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#6d2633" rotation={-90} />
       {space.outlineMode === 'custom' && selected && space.outline.map((point, index) => <Circle
         key={index} x={point.x} y={point.y} radius={8} fill="#e0ad5c" stroke="#6f1827" strokeWidth={2} draggable
         onDragEnd={(event) => onPointChange(index, { x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
@@ -233,15 +239,15 @@ function InteractiveGroup({ entity, setRef, onSelect, onChange, children, locked
 function FixtureNode({ fixture, selected, setRef, onSelect, onChange, locked }: {
   fixture: FloorFixture; selected: boolean; locked: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorFixture>) => void
 }) {
-  const common = { stroke: selected ? '#7a1f2b' : '#62675f', strokeWidth: selected ? 3 : 2 }
+  const common = { stroke: selected ? '#762131' : '#5a554e', strokeWidth: selected ? 3 : 2 }
   return (
     <InteractiveGroup entity={fixture} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked}>
-      {fixture.kind === 'wall' && <Rect width={fixture.width} height={fixture.height} fill="#656961" {...common} />}
-      {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fill="#d4d6d0" cornerRadius={3} {...common} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a5a9a1" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a5a9a1" /></>}
-      {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fill="#d9d3c8" cornerRadius={6} {...common} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#68655e" letterSpacing={1.5} /></>}
+      {fixture.kind === 'wall' && <Rect width={fixture.width} height={fixture.height} fill="#4e4a45" {...common} shadowColor="#2b1d1c" shadowBlur={5} shadowOpacity={.22} />}
+      {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: fixture.width, y: fixture.height }} fillLinearGradientColorStops={[0, '#eee4d5', .55, '#cbbca8', 1, '#a99883']} cornerRadius={3} {...common} shadowColor="#3b2d29" shadowBlur={7} shadowOpacity={.18} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a18b72" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a18b72" /></>}
+      {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 0, y: fixture.height }} fillLinearGradientColorStops={[0, '#e9decf', .5, '#cbb9a3', 1, '#a99378']} cornerRadius={6} {...common} shadowColor="#3f2926" shadowBlur={9} shadowOpacity={.2} shadowOffsetY={3} /><Line points={[7, 7, fixture.width - 7, 7]} stroke="rgba(255,255,255,.65)" strokeWidth={1} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#5f4d43" letterSpacing={1.5} /></>}
       {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#7a1f2b" strokeWidth={3} /></>}
       {fixture.kind === 'window' && <><Rect width={fixture.width} height={fixture.height} fill="#dcecf0" stroke={selected ? '#7a1f2b' : '#57808a'} strokeWidth={selected ? 3 : 2} /><Line points={[4, fixture.height / 2, fixture.width - 4, fixture.height / 2]} stroke="#ffffff" strokeWidth={2} /></>}
-      {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.09)" stroke="#b54e43" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(181,78,67,.25)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#9e443b" /></>}
+      {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.12)" stroke="#a8403b" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} shadowColor="#7a241f" shadowBlur={6} shadowOpacity={.1} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(159,54,48,.28)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#8b312c" /></>}
     </InteractiveGroup>
   )
 }
@@ -253,7 +259,7 @@ function TableNode({ table, selected, setRef, onSelect, onChange, locked, collis
   const seats = chairPositions(table)
   return (
     <InteractiveGroup entity={table} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked} onSmartDrag={onSmartDrag} onDragFinish={onDragFinish}>
-      {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fill="#c9cbc5" stroke="#959990" strokeWidth={1} />)}
+      {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fillLinearGradientStartPoint={{ x: -4, y: -4 }} fillLinearGradientEndPoint={{ x: 5, y: 5 }} fillLinearGradientColorStops={[0, '#eee8de', .6, '#c6bcae', 1, '#998f83']} stroke="#80776d" strokeWidth={1} shadowColor="#3f3731" shadowBlur={3} shadowOpacity={.15} />)}
       {table.shape === 'round' || table.shape === 'oval'
         ? <Ellipse x={table.width / 2} y={table.height / 2} radiusX={table.width / 2} radiusY={table.height / 2} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />
         : <Rect width={table.width} height={table.height} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} cornerRadius={table.shape === 'square' ? 10 : 14} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />}
