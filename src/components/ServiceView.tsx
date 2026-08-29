@@ -1,0 +1,190 @@
+import { useMemo, useState } from 'react'
+import {
+  Banknote, BellRing, Check, ChefHat, ChevronRight, CircleDollarSign, Clock3, Coffee, CreditCard,
+  Minus, Package, Plus, ReceiptText, Search, ShoppingBag, Sparkles, Users, UtensilsCrossed, WalletCards,
+} from 'lucide-react'
+import { useFloorPlanStore } from '../store/floorPlanStore'
+import { categoryLabels, orderGross, paidAmount, useServiceStore } from '../store/serviceStore'
+import type { FloorSpace, FloorTable } from '../types/floorPlan'
+import type { PaymentMethod, ProductCategory, TableOrder } from '../types/service'
+import './ServiceView.css'
+
+const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
+const categoryIcons: Record<ProductCategory, string> = { drinks: 'BEB', starters: 'ENT', mains: 'PPL', desserts: 'POS' }
+
+function elapsedLabel(iso: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+function activeOrderFor(tableId: string, orders: TableOrder[]) {
+  return [...orders].reverse().find((order) => order.tableId === tableId && order.status !== 'closed')
+}
+
+export function ServiceView({ space }: { space: FloorSpace }) {
+  const products = useServiceStore((state) => state.products)
+  const orders = useServiceStore((state) => state.orders)
+  const addProduct = useServiceStore((state) => state.addProduct)
+  const updateLine = useServiceStore((state) => state.updateLine)
+  const setOrderStatus = useServiceStore((state) => state.setOrderStatus)
+  const setOrderNotes = useServiceStore((state) => state.setOrderNotes)
+  const setDiscount = useServiceStore((state) => state.setDiscount)
+  const recordPayment = useServiceStore((state) => state.recordPayment)
+  const adjustStock = useServiceStore((state) => state.adjustStock)
+  const toggleAvailability = useServiceStore((state) => state.toggleAvailability)
+  const updateTable = useFloorPlanStore((state) => state.updateTable)
+  const [selectedTableId, setSelectedTableId] = useState(space.tables.find((table) => table.status === 'occupied')?.id ?? space.tables[0]?.id ?? '')
+  const [tableFilter, setTableFilter] = useState<'all' | FloorTable['status']>('all')
+  const [catalogMode, setCatalogMode] = useState<'menu' | 'stock'>('menu')
+  const [category, setCategory] = useState<'all' | ProductCategory>('all')
+  const [query, setQuery] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card')
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentOpen, setPaymentOpen] = useState(false)
+
+  const selectedTable = space.tables.find((table) => table.id === selectedTableId) ?? space.tables[0]
+  const order = selectedTable ? activeOrderFor(selectedTable.id, orders) : undefined
+  const gross = order ? orderGross(order, products) : 0
+  const paid = order ? paidAmount(order) : 0
+  const remaining = Math.max(0, gross - paid)
+  const rawSubtotal = order?.lines.reduce((sum, line) => sum + (products.find((product) => product.id === line.productId)?.price ?? 0) * line.quantity, 0) ?? 0
+  const tax = gross - gross / 1.1
+  const openOrders = orders.filter((item) => item.status !== 'closed')
+  const todayStart = new Date().setHours(0, 0, 0, 0)
+  const dailySales = orders.reduce((sum, item) => sum + item.payments.filter((payment) => new Date(payment.createdAt).getTime() >= todayStart).reduce((paidTotal, payment) => paidTotal + payment.amount, 0), 0)
+  const closedToday = orders.filter((item) => item.closedAt && new Date(item.closedAt).getTime() >= todayStart).length
+  const lowStock = products.filter((product) => product.stock <= product.minimumStock).length
+  const kitchenOrders = openOrders.filter((item) => item.status === 'sent').length
+
+  const visibleTables = space.tables.filter((table) => tableFilter === 'all' || table.status === tableFilter)
+  const visibleProducts = useMemo(() => products.filter((product) => {
+    const matchesCategory = category === 'all' || product.category === category
+    const matchesQuery = product.name.toLowerCase().includes(query.trim().toLowerCase())
+    return matchesCategory && matchesQuery
+  }), [category, products, query])
+
+  const handleAddProduct = (productId: string) => {
+    if (!selectedTable) return
+    addProduct(selectedTable.id, productId, selectedTable.seats)
+    if (selectedTable.status !== 'occupied') updateTable(selectedTable.id, { status: 'occupied' }, false)
+  }
+
+  const handlePayment = () => {
+    if (!order) return
+    const amount = Number(paymentAmount.replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) return
+    const closes = amount >= remaining - .01
+    recordPayment(order.id, paymentMethod, amount)
+    if (closes && selectedTable) updateTable(selectedTable.id, { status: 'free' }, false)
+    setPaymentAmount('')
+    if (closes) setPaymentOpen(false)
+  }
+
+  return (
+    <main className="service-shell">
+      <section className="service-command">
+        <div className="service-title"><span><Sparkles size={15} /></span><div><small>SERVICIO EN DIRECTO</small><strong>{space.name}</strong></div></div>
+        <Kpi icon={<UtensilsCrossed size={18} />} label="Mesas abiertas" value={`${openOrders.length}/${space.tables.length}`} detail={`${space.tables.reduce((sum, table) => sum + (table.status === 'occupied' ? table.seats : 0), 0)} comensales`} />
+        <Kpi icon={<ChefHat size={18} />} label="En cocina" value={String(kitchenOrders)} detail={kitchenOrders ? 'Comandas en marcha' : 'Cocina al día'} alert={kitchenOrders > 0} />
+        <Kpi icon={<CircleDollarSign size={18} />} label="Venta del turno" value={money.format(dailySales)} detail={`${closedToday} cuentas cerradas`} />
+        <Kpi icon={<Package size={18} />} label="Stock crítico" value={String(lowStock)} detail="Productos a revisar" alert={lowStock > 0} />
+      </section>
+
+      <div className="service-layout">
+        <aside className="table-rail">
+          <div className="rail-heading"><div><small>MAPA DE MESAS</small><strong>Estado del salón</strong></div><span className="live-chip"><i /> EN VIVO</span></div>
+          <div className="table-filters">
+            {([['all', 'Todas'], ['free', 'Libres'], ['occupied', 'Ocupadas'], ['reserved', 'Reservadas']] as const).map(([id, label]) => (
+              <button className={tableFilter === id ? 'active' : ''} key={id} onClick={() => setTableFilter(id)}>{label}</button>
+            ))}
+          </div>
+          <div className="table-list">
+            {visibleTables.map((table) => {
+              const tableOrder = activeOrderFor(table.id, orders)
+              const tableTotal = tableOrder ? orderGross(tableOrder, products) : 0
+              return <button className={`service-table-card ${selectedTable?.id === table.id ? 'selected' : ''}`} key={table.id} onClick={() => { setSelectedTableId(table.id); setPaymentOpen(false) }}>
+                <span className={`table-avatar ${table.status}`}><strong>{table.name.replace(/\D/g, '').slice(-2) || table.name.slice(0, 2)}</strong><small>{table.seats}p</small></span>
+                <span className="table-card-copy"><strong>{table.name}</strong><small className={`table-status ${table.status}`}>{table.status === 'free' ? 'Libre' : table.status === 'reserved' ? 'Reservada' : tableOrder ? elapsedLabel(tableOrder.openedAt) : 'Ocupada'}</small></span>
+                <span className="table-card-total">{tableOrder ? money.format(tableTotal) : <ChevronRight size={15} />}</span>
+              </button>
+            })}
+          </div>
+          <div className="kitchen-summary"><span><ChefHat size={18} /></span><div><strong>Cocina conectada</strong><small>{kitchenOrders ? `${kitchenOrders} comandas preparando` : 'Sin esperas pendientes'}</small></div><BellRing size={15} /></div>
+        </aside>
+
+        <section className="ticket-panel">
+          {selectedTable ? <>
+            <header className="ticket-heading">
+              <div className="ticket-table"><span className={`ticket-table-icon ${selectedTable.status}`}><UtensilsCrossed size={19} /></span><div><small>CUENTA ACTIVA</small><h1>{selectedTable.name}</h1><p><Users size={13} /> {order?.covers ?? selectedTable.seats} comensales {order && <><i /> <Clock3 size={13} /> {elapsedLabel(order.openedAt)}</>}</p></div></div>
+              <span className={`order-stage ${order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : order.status === 'draft' ? 'Tomando nota' : order.status === 'sent' ? 'En cocina' : 'Servida'}</span>
+            </header>
+
+            <div className="ticket-body">
+              {!order?.lines.length ? <div className="empty-ticket"><span><ReceiptText size={31} /></span><h2>La cuenta está vacía</h2><p>Selecciona artículos de la carta para abrir la mesa y empezar la comanda.</p></div> : <>
+                <div className="ticket-columns"><span>ARTÍCULO</span><span>CANT.</span><span>PRECIO</span></div>
+                <div className="ticket-lines">{order.lines.map((line) => {
+                  const product = products.find((item) => item.id === line.productId)
+                  if (!product) return null
+                  return <div className="ticket-line" key={line.productId}>
+                    <span className="line-accent" style={{ background: product.accent }} />
+                    <div className="line-product"><strong>{product.name}</strong><small>{categoryLabels[product.category]} · IVA {product.taxRate}%</small></div>
+                    <div className="line-stepper"><button onClick={() => updateLine(order.id, line.productId, line.quantity - 1)}><Minus size={13} /></button><strong>{line.quantity}</strong><button onClick={() => updateLine(order.id, line.productId, line.quantity + 1)}><Plus size={13} /></button></div>
+                    <strong className="line-total">{money.format(product.price * line.quantity)}</strong>
+                  </div>
+                })}</div>
+              </>}
+            </div>
+
+            {order && <div className="ticket-notes"><label><span>NOTA PARA COCINA</span><textarea value={order.notes} placeholder="Alergias, punto de cocción, orden de salida…" onChange={(event) => setOrderNotes(order.id, event.target.value)} /></label></div>}
+
+            <footer className="ticket-footer">
+              <div className="ticket-calculation">
+                <div><span>Subtotal</span><strong>{money.format(rawSubtotal)}</strong></div>
+                {order && <div className="discount-row"><span>Descuento</span><span className="discount-options">{[0, 5, 10].map((value) => <button className={order.discount === value ? 'active' : ''} key={value} onClick={() => setDiscount(order.id, value)}>{value}%</button>)}</span><strong>-{money.format(rawSubtotal - gross)}</strong></div>}
+                <div><span>IVA incluido</span><strong>{money.format(tax)}</strong></div>
+                {paid > 0 && <div className="paid-row"><span>Ya cobrado</span><strong>-{money.format(paid)}</strong></div>}
+                <div className="grand-total"><span>{paid > 0 ? 'Pendiente' : 'Total'}</span><strong>{money.format(remaining)}</strong></div>
+              </div>
+
+              {paymentOpen && order ? <div className="payment-box">
+                <div className="payment-heading"><div><small>COBRO DE MESA</small><strong>Registrar pago</strong></div><button onClick={() => setPaymentOpen(false)}>Cerrar</button></div>
+                <div className="payment-methods">
+                  <button className={paymentMethod === 'card' ? 'active' : ''} onClick={() => setPaymentMethod('card')}><CreditCard size={16} /> Tarjeta</button>
+                  <button className={paymentMethod === 'cash' ? 'active' : ''} onClick={() => setPaymentMethod('cash')}><Banknote size={16} /> Efectivo</button>
+                  <button className={paymentMethod === 'split' ? 'active' : ''} onClick={() => setPaymentMethod('split')}><WalletCards size={16} /> Dividido</button>
+                </div>
+                <div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
+                <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button>
+              </div> : <div className="ticket-actions">
+                <button className="send-order" disabled={!order?.lines.length} onClick={() => order && setOrderStatus(order.id, order.status === 'draft' ? 'sent' : 'served')}><ChefHat size={17} /> {!order || order.status === 'draft' ? 'Enviar a cocina' : order.status === 'sent' ? 'Marcar como servido' : 'Comanda servida'}</button>
+                <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
+              </div>}
+            </footer>
+          </> : <div className="empty-ticket"><h2>No hay mesas en este espacio</h2></div>}
+        </section>
+
+        <aside className="catalog-panel">
+          <div className="catalog-heading"><div><small>OPERACIONES</small><strong>{catalogMode === 'menu' ? 'Carta rápida' : 'Inventario'}</strong></div><div className="catalog-tabs"><button className={catalogMode === 'menu' ? 'active' : ''} onClick={() => setCatalogMode('menu')}><ShoppingBag size={14} /> Carta</button><button className={catalogMode === 'stock' ? 'active' : ''} onClick={() => setCatalogMode('stock')}><Package size={14} /> Stock</button></div></div>
+          <label className="catalog-search"><Search size={16} /><input value={query} placeholder="Buscar artículo…" onChange={(event) => setQuery(event.target.value)} /></label>
+          <div className="category-strip"><button className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>Todos</button>{(Object.keys(categoryLabels) as ProductCategory[]).map((id) => <button className={category === id ? 'active' : ''} key={id} onClick={() => setCategory(id)}>{categoryLabels[id]}</button>)}</div>
+          <div className={`product-grid ${catalogMode}`}>
+            {visibleProducts.map((product) => catalogMode === 'menu' ? <button className="product-card" disabled={!product.available || product.stock <= 0 || !selectedTable} key={product.id} onClick={() => handleAddProduct(product.id)}>
+              <span className="product-code" style={{ '--product-accent': product.accent } as React.CSSProperties}>{categoryIcons[product.category]}</span>
+              <span className="product-copy"><strong>{product.name}</strong><small>{product.stock <= product.minimumStock ? `Stock bajo · ${product.stock}` : `${product.stock} disponibles`}</small></span>
+              <span className="product-price">{money.format(product.price)}</span><Plus className="product-add" size={15} />
+            </button> : <div className={`stock-card ${product.stock <= product.minimumStock ? 'low' : ''}`} key={product.id}>
+              <span className="stock-dot" style={{ background: product.accent }} /><div><strong>{product.name}</strong><small>Mínimo {product.minimumStock} uds. · {product.available ? 'En carta' : 'Oculto'}</small></div>
+              <div className="stock-control"><button onClick={() => adjustStock(product.id, -1)}><Minus size={12} /></button><strong>{product.stock}</strong><button onClick={() => adjustStock(product.id, 1)}><Plus size={12} /></button></div>
+              <button className={`availability-toggle ${product.available ? 'on' : ''}`} aria-label="Alternar disponibilidad" onClick={() => toggleAvailability(product.id)}><i /></button>
+            </div>)}
+          </div>
+          <div className="catalog-tip"><Coffee size={18} /><div><strong>Consejo operativo</strong><small>El inventario se descuenta al cerrar por completo una mesa.</small></div></div>
+        </aside>
+      </div>
+    </main>
+  )
+}
+
+function Kpi({ icon, label, value, detail, alert = false }: { icon: React.ReactNode; label: string; value: string; detail: string; alert?: boolean }) {
+  return <div className={`service-kpi ${alert ? 'alert' : ''}`}><span className="kpi-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong><span>{detail}</span></div></div>
+}

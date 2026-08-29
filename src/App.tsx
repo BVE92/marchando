@@ -5,6 +5,7 @@ import {
   Save, Sparkles, Square, Trash2, Undo2, Unlock, Users,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
+import { ServiceView } from './components/ServiceView'
 import { useFloorPlanStore } from './store/floorPlanStore'
 import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from './types/floorPlan'
 import './App.css'
@@ -25,6 +26,7 @@ const spaceArea = (space: FloorSpace) => {
 
 function App() {
   const store = useFloorPlanStore()
+  const [appMode, setAppMode] = useState<'editor' | 'service'>('editor')
   const activeSpace = store.spaces.find((space) => space.id === store.activeSpaceId) ?? store.spaces[0]
   const selectedTable = store.selection?.type === 'table' ? activeSpace.tables.find((table) => table.id === store.selection?.id) : undefined
   const selectedFixture = store.selection?.type === 'fixture' ? activeSpace.fixtures.find((fixture) => fixture.id === store.selection?.id) : undefined
@@ -39,16 +41,16 @@ function App() {
         </div>
         <div className="venue-switcher">
           <span className="venue-icon"><Building2 size={18} /></span>
-          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>Salón principal · Plano operativo</small></div>
+          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>{appMode === 'editor' ? `${activeSpace.name} · Plano operativo` : `${activeSpace.name} · Servicio activo`}</small></div>
           <ChevronDown size={16} />
         </div>
         <div className="topbar-actions">
-          <div className="save-state"><span className="save-pulse" /><div><strong>Todo guardado</strong><small><Save size={11} /> Sincronización automática</small></div></div>
-          <button className="button button-primary"><Play size={14} fill="currentColor" /> Vista de servicio</button>
+          <div className="save-state"><span className="save-pulse" /><div><strong>{appMode === 'editor' ? 'Todo guardado' : 'Turno sincronizado'}</strong><small><Save size={11} /> Persistencia automática</small></div></div>
+          <button className="button button-primary" onClick={() => setAppMode((mode) => mode === 'editor' ? 'service' : 'editor')}>{appMode === 'editor' ? <Play size={14} fill="currentColor" /> : <LayoutDashboard size={14} />} {appMode === 'editor' ? 'Vista de servicio' : 'Volver al plano'}</button>
         </div>
       </header>
 
-      <main className="workspace">
+      {appMode === 'service' ? <ServiceView space={activeSpace} /> : <main className="workspace">
         <aside className="left-panel">
           <div className="panel-intro">
             <span className="panel-intro-icon"><Sparkles size={15} /></span>
@@ -122,7 +124,7 @@ function App() {
           <div className="inspector-meta"><span>PROPIEDADES</span><span><CheckCircle2 size={12} /> Actualización en directo</span></div>
           <div className="inspector-content">{selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}</div>
         </aside>
-      </main>
+      </main>}
     </div>
   )
 }
