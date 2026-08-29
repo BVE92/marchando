@@ -14,6 +14,9 @@ const initialProducts: Product[] = [
   { id: 'main-burger', name: 'Burger La Esquina', category: 'mains', price: 13.9, taxRate: 10, stock: 12, minimumStock: 5, available: true, accent: '#9b5c35' },
   { id: 'main-cod', name: 'Bacalao confitado', category: 'mains', price: 17.5, taxRate: 10, stock: 6, minimumStock: 4, available: true, accent: '#4f8292' },
   { id: 'main-rice', name: 'Arroz meloso', category: 'mains', price: 15.5, taxRate: 10, stock: 8, minimumStock: 4, available: true, accent: '#b98235' },
+  { id: 'menu-daily', name: 'Menú del día', category: 'menus', price: 16.9, taxRate: 10, stock: 30, minimumStock: 8, available: true, accent: '#6f1d36' },
+  { id: 'menu-tasting', name: 'Menú degustación', category: 'menus', price: 32, taxRate: 10, stock: 16, minimumStock: 5, available: true, accent: '#a1753e' },
+  { id: 'menu-kids', name: 'Menú infantil', category: 'menus', price: 10.5, taxRate: 10, stock: 18, minimumStock: 6, available: true, accent: '#668b78' },
   { id: 'dessert-cheesecake', name: 'Tarta de queso', category: 'desserts', price: 6.5, taxRate: 10, stock: 9, minimumStock: 5, available: true, accent: '#b68b68' },
   { id: 'dessert-chocolate', name: 'Coulant de chocolate', category: 'desserts', price: 6.9, taxRate: 10, stock: 5, minimumStock: 4, available: true, accent: '#69443d' },
   { id: 'dessert-coffee', name: 'Café espresso', category: 'desserts', price: 1.8, taxRate: 10, stock: 80, minimumStock: 24, available: true, accent: '#765446' },
@@ -100,8 +103,8 @@ export const useServiceStore = create<ServiceState>()(
       adjustStock: (productId, delta) => set({ products: get().products.map((product) => product.id === productId ? { ...product, stock: Math.max(0, product.stock + delta) } : product) }),
       toggleAvailability: (productId) => set({ products: get().products.map((product) => product.id === productId ? { ...product, available: !product.available } : product) }),
     }),
-    { name: 'salagrid-service-v1', partialize: ({ products, orders }) => ({ products, orders }) },
+    { name: 'salagrid-service-v2', partialize: ({ products, orders }) => ({ products, orders }) },
   ),
 )
 
-export const categoryLabels: Record<ProductCategory, string> = { drinks: 'Bebidas', starters: 'Entrantes', mains: 'Principales', desserts: 'Postres y café' }
+export const categoryLabels: Record<ProductCategory, string> = { drinks: 'Bebidas', starters: 'Entrantes', mains: 'Comida', menus: 'Menús', desserts: 'Postres y café' }

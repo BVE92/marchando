@@ -24,6 +24,17 @@
 .table-filters::-webkit-scrollbar, .category-strip::-webkit-scrollbar { display: none; }
 .table-filters button, .category-strip button { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; color: #776a65; font-size: 10px; font-weight: 750; white-space: nowrap; cursor: pointer; }
 .table-filters button.active, .category-strip button.active { color: #fff; background: #6c1831; box-shadow: 0 3px 8px rgba(91,17,39,.18); }
+.service-map-wrap { padding: 8px 10px 9px; border-bottom: 1px solid #ddd4cc; background: #ebe5df; }
+.service-map-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.service-map-label span { color: #765f5b; font-size: 7px; letter-spacing: .13em; font-weight: 900; }
+.service-map-label small { color: #9a8982; font-size: 7px; }
+.service-mini-map { height: 148px; position: relative; overflow: hidden; border: 4px solid #cbbeb5; border-radius: 8px; background-color: #f9f5ef; background-image: linear-gradient(rgba(102,72,62,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(102,72,62,.055) 1px,transparent 1px); background-size: 18px 18px; box-shadow: inset 0 0 0 1px #fff, inset 0 8px 18px rgba(72,46,37,.04); }
+.mini-map-bar { position: absolute; top: 5px; right: 7px; padding: 3px 8px; color: #8b6c4b; background: #e2cfac; border: 1px solid #cbb487; border-radius: 3px; font-size: 6px; letter-spacing: .12em; font-weight: 900; }
+.mini-table { position: absolute; min-width: 27px; min-height: 25px; padding: 2px; border: 1px solid #c8bdb5; color: #675951; background: #e8e2dc; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(66,41,34,.13); cursor: pointer; transition: box-shadow .15s,border-color .15s,filter .15s; }
+.mini-table.round { border-radius: 50%; }.mini-table.oval { border-radius: 45%; }.mini-table.square,.mini-table.rectangle { border-radius: 4px; }
+.mini-table.occupied { color: #fff; background: #711a34; border-color: #5a1128; }.mini-table.reserved { color: #72501f; background: #edd7ae; border-color: #d1b379; }
+.mini-table.selected { z-index: 2; border-color: #e2b45f; box-shadow: 0 0 0 3px rgba(213,158,65,.27),0 5px 10px rgba(66,20,35,.25); filter: brightness(1.04); }
+.mini-table strong { font-size: 8px; line-height: 1; }.mini-table small { margin-top: 2px; font-size: 5px; opacity: .78; white-space: nowrap; }
 .table-list { min-height: 0; flex: 1; overflow-y: auto; padding: 8px; }
 .service-table-card { width: 100%; border: 1px solid transparent; background: transparent; display: grid; grid-template-columns: 45px 1fr auto; align-items: center; gap: 9px; padding: 9px; border-radius: 9px; text-align: left; cursor: pointer; color: inherit; }
 .service-table-card:hover { background: #ece6e0; }

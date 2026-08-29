@@ -10,7 +10,7 @@ import type { PaymentMethod, ProductCategory, TableOrder } from '../types/servic
 import './ServiceView.css'
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
-const categoryIcons: Record<ProductCategory, string> = { drinks: 'BEB', starters: 'ENT', mains: 'PPL', desserts: 'POS' }
+const categoryIcons: Record<ProductCategory, string> = { drinks: 'BEB', starters: 'ENT', mains: 'COM', menus: 'MEN', desserts: 'POS' }
 
 function elapsedLabel(iso: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
@@ -98,6 +98,29 @@ export function ServiceView({ space }: { space: FloorSpace }) {
               <button className={tableFilter === id ? 'active' : ''} key={id} onClick={() => setTableFilter(id)}>{label}</button>
             ))}
           </div>
+          <div className="service-map-wrap">
+            <div className="service-map-label"><span>PLANO INTERACTIVO</span><small>Pulsa una mesa para abrir su cuenta</small></div>
+            <div className={`service-mini-map ${space.outlineMode}`}>
+              <span className="mini-map-bar">BARRA</span>
+              {space.tables.map((table) => {
+                const liveOrder = activeOrderFor(table.id, orders)
+                const liveStatus = liveOrder ? 'occupied' : table.status
+                return <button
+                  aria-label={`Abrir ${table.name}`}
+                  className={`mini-table ${table.shape} ${liveStatus} ${selectedTable?.id === table.id ? 'selected' : ''}`}
+                  key={table.id}
+                  onClick={() => { setSelectedTableId(table.id); setCatalogMode('menu'); setCategory('all'); setPaymentOpen(false) }}
+                  style={{
+                    left: `${Math.min(94, Math.max(6, ((table.x + table.width / 2) / space.roomWidth) * 100))}%`,
+                    top: `${Math.min(91, Math.max(9, ((table.y + table.height / 2) / space.roomHeight) * 100))}%`,
+                    width: `${Math.max(14, (table.width / space.roomWidth) * 100)}%`,
+                    aspectRatio: `${table.width} / ${table.height}`,
+                    transform: `translate(-50%, -50%) rotate(${table.rotation}deg)`,
+                  }}
+                ><strong>{table.name.replace(/\D/g, '').slice(-2) || table.name.slice(0, 2)}</strong>{liveOrder && <small>{money.format(orderGross(liveOrder, products))}</small>}</button>
+              })}
+            </div>
+          </div>
           <div className="table-list">
             {visibleTables.map((table) => {
               const tableOrder = activeOrderFor(table.id, orders)
@@ -164,7 +187,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
         </section>
 
         <aside className="catalog-panel">
-          <div className="catalog-heading"><div><small>OPERACIONES</small><strong>{catalogMode === 'menu' ? 'Carta rápida' : 'Inventario'}</strong></div><div className="catalog-tabs"><button className={catalogMode === 'menu' ? 'active' : ''} onClick={() => setCatalogMode('menu')}><ShoppingBag size={14} /> Carta</button><button className={catalogMode === 'stock' ? 'active' : ''} onClick={() => setCatalogMode('stock')}><Package size={14} /> Stock</button></div></div>
+          <div className="catalog-heading"><div><small>{catalogMode === 'menu' && selectedTable ? `AÑADIENDO A ${selectedTable.name.toUpperCase()}` : 'OPERACIONES'}</small><strong>{catalogMode === 'menu' ? 'Menú de mesa' : 'Inventario'}</strong></div><div className="catalog-tabs"><button className={catalogMode === 'menu' ? 'active' : ''} onClick={() => setCatalogMode('menu')}><ShoppingBag size={14} /> Carta</button><button className={catalogMode === 'stock' ? 'active' : ''} onClick={() => setCatalogMode('stock')}><Package size={14} /> Stock</button></div></div>
           <label className="catalog-search"><Search size={16} /><input value={query} placeholder="Buscar artículo…" onChange={(event) => setQuery(event.target.value)} /></label>
           <div className="category-strip"><button className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>Todos</button>{(Object.keys(categoryLabels) as ProductCategory[]).map((id) => <button className={category === id ? 'active' : ''} key={id} onClick={() => setCategory(id)}>{categoryLabels[id]}</button>)}</div>
           <div className={`product-grid ${catalogMode}`}>

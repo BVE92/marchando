@@ -1,4 +1,4 @@
-export type ProductCategory = 'drinks' | 'starters' | 'mains' | 'desserts'
+export type ProductCategory = 'drinks' | 'starters' | 'mains' | 'menus' | 'desserts'
 export type OrderStatus = 'draft' | 'sent' | 'served' | 'closed'
 export type PaymentMethod = 'card' | 'cash' | 'split'
 
