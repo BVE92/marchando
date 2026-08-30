@@ -4,7 +4,7 @@ import {
   Minus, Package, Plus, ReceiptText, Search, ShoppingBag, Sparkles, Users, UtensilsCrossed, WalletCards,
 } from 'lucide-react'
 import { useFloorPlanStore } from '../store/floorPlanStore'
-import { categoryLabels, orderGross, paidAmount, useServiceStore } from '../store/serviceStore'
+import { categoryLabels, orderGross, paidAmount, pendingOrderLines, useServiceStore } from '../store/serviceStore'
 import type { FloorSpace, FloorTable } from '../types/floorPlan'
 import type { PaymentMethod, ProductCategory, TableOrder } from '../types/service'
 import './ServiceView.css'
@@ -24,9 +24,10 @@ function activeOrderFor(tableId: string, orders: TableOrder[]) {
 export function ServiceView({ space }: { space: FloorSpace }) {
   const products = useServiceStore((state) => state.products)
   const orders = useServiceStore((state) => state.orders)
+  const kitchenTickets = useServiceStore((state) => state.kitchenTickets)
   const addProduct = useServiceStore((state) => state.addProduct)
   const updateLine = useServiceStore((state) => state.updateLine)
-  const setOrderStatus = useServiceStore((state) => state.setOrderStatus)
+  const sendOrderToKitchen = useServiceStore((state) => state.sendOrderToKitchen)
   const setOrderNotes = useServiceStore((state) => state.setOrderNotes)
   const setDiscount = useServiceStore((state) => state.setDiscount)
   const recordPayment = useServiceStore((state) => state.recordPayment)
@@ -49,12 +50,15 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const remaining = Math.max(0, gross - paid)
   const rawSubtotal = order?.lines.reduce((sum, line) => sum + (products.find((product) => product.id === line.productId)?.price ?? 0) * line.quantity, 0) ?? 0
   const tax = gross - gross / 1.1
+  const pendingLines = order ? pendingOrderLines(order, kitchenTickets) : []
+  const pendingItems = pendingLines.reduce((sum, line) => sum + line.quantity, 0)
+  const orderTickets = order ? kitchenTickets.filter((ticket) => ticket.orderId === order.id) : []
   const openOrders = orders.filter((item) => item.status !== 'closed')
   const todayStart = new Date().setHours(0, 0, 0, 0)
   const dailySales = orders.reduce((sum, item) => sum + item.payments.filter((payment) => new Date(payment.createdAt).getTime() >= todayStart).reduce((paidTotal, payment) => paidTotal + payment.amount, 0), 0)
   const closedToday = orders.filter((item) => item.closedAt && new Date(item.closedAt).getTime() >= todayStart).length
   const lowStock = products.filter((product) => product.stock <= product.minimumStock).length
-  const kitchenOrders = openOrders.filter((item) => ['sent', 'preparing', 'ready'].includes(item.status)).length
+  const kitchenOrders = kitchenTickets.filter((ticket) => ['sent', 'preparing', 'ready'].includes(ticket.status)).length
 
   const visibleTables = space.tables.filter((table) => tableFilter === 'all' || table.status === tableFilter)
   const visibleProducts = useMemo(() => products.filter((product) => {
@@ -139,7 +143,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
           {selectedTable ? <>
             <header className="ticket-heading">
               <div className="ticket-table"><span className={`ticket-table-icon ${selectedTable.status}`}><UtensilsCrossed size={19} /></span><div><small>CUENTA ACTIVA</small><h1>{selectedTable.name}</h1><p><Users size={13} /> {order?.covers ?? selectedTable.seats} comensales {order && <><i /> <Clock3 size={13} /> {elapsedLabel(order.openedAt)}</>}</p></div></div>
-              <span className={`order-stage ${order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : order.status === 'draft' ? 'Tomando nota' : order.status === 'sent' ? 'Pendiente de cocina' : order.status === 'preparing' ? 'Preparando' : order.status === 'ready' ? 'Lista para servir' : 'Servida'}</span>
+              <span className={`order-stage ${pendingItems ? 'draft' : order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : pendingItems ? `${pendingItems} nuevo${pendingItems === 1 ? '' : 's'} sin enviar` : order.status === 'sent' ? 'Pendiente de cocina' : order.status === 'preparing' ? 'Preparando' : order.status === 'ready' ? 'Lista para servir' : 'Todo servido'}</span>
             </header>
 
             <div className="ticket-body">
@@ -150,7 +154,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                   if (!product) return null
                   return <div className="ticket-line" key={line.productId}>
                     <span className="line-accent" style={{ background: product.accent }} />
-                    <div className="line-product"><strong>{product.name}</strong><small>{categoryLabels[product.category]} · IVA {product.taxRate}%</small></div>
+                    <div className="line-product"><strong>{product.name}</strong><small>{categoryLabels[product.category]} · IVA {product.taxRate}%</small>{(() => { const pending = pendingLines.find((item) => item.productId === line.productId)?.quantity ?? 0; return pending > 0 ? <span className="line-pending">{pending} pendiente{pending === 1 ? '' : 's'} de enviar</span> : <span className="line-sent">Enviado en {orderTickets.filter((ticket) => ticket.lines.some((item) => item.productId === line.productId)).length} comanda(s)</span> })()}</div>
                     <div className="line-stepper"><button onClick={() => updateLine(order.id, line.productId, line.quantity - 1)}><Minus size={13} /></button><strong>{line.quantity}</strong><button onClick={() => updateLine(order.id, line.productId, line.quantity + 1)}><Plus size={13} /></button></div>
                     <strong className="line-total">{money.format(product.price * line.quantity)}</strong>
                   </div>
@@ -179,7 +183,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 <div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
                 <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button>
               </div> : <div className="ticket-actions">
-                <button className="send-order" disabled={!order?.lines.length || (order.status !== 'draft' && order.status !== 'ready')} onClick={() => order && setOrderStatus(order.id, order.status === 'draft' ? 'sent' : 'served')}><ChefHat size={17} /> {!order || order.status === 'draft' ? 'Enviar a cocina' : order.status === 'ready' ? 'Entregar en mesa' : order.status === 'served' ? 'Comanda servida' : 'Cocina preparando'}</button>
+                <button className="send-order" disabled={!order || pendingItems === 0} onClick={() => order && sendOrderToKitchen(order.id)}><ChefHat size={17} /> {pendingItems ? `Enviar nueva comanda · ${pendingItems}` : orderTickets.length ? 'Todo enviado a cocina' : 'Añade artículos'}</button>
                 <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
               </div>}
             </footer>

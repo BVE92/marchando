@@ -1,5 +1,6 @@
 export type ProductCategory = 'drinks' | 'starters' | 'mains' | 'menus' | 'desserts'
 export type OrderStatus = 'draft' | 'sent' | 'preparing' | 'ready' | 'served' | 'closed'
+export type KitchenTicketStatus = 'sent' | 'preparing' | 'ready' | 'served'
 export type PaymentMethod = 'card' | 'cash' | 'split'
 export type ReservationStatus = 'booked' | 'seated' | 'completed' | 'cancelled'
 
@@ -39,6 +40,18 @@ export interface TableOrder {
   notes: string
   discount: number
   payments: Payment[]
+}
+
+export interface KitchenTicket {
+  id: string
+  orderId: string
+  tableId: string
+  round: number
+  station: 'kitchen' | 'bar'
+  createdAt: string
+  status: KitchenTicketStatus
+  lines: OrderLine[]
+  notes: string
 }
 
 export interface Reservation {
