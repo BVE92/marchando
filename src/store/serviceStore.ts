@@ -25,14 +25,14 @@ const initialProducts: Product[] = [
 const initialOrders: TableOrder[] = [
   {
     id: 'order-table-2', tableId: 'table-2', covers: 4,
-    openedAt: new Date(Date.now() - 34 * 60_000).toISOString(), status: 'sent', notes: 'Sin picante en una ración.', discount: 0, payments: [],
+    openedAt: new Date(Date.now() - 34 * 60_000).toISOString(), status: 'sent', notes: '', discount: 0, payments: [],
     lines: [{ productId: 'drink-beer', quantity: 3 }, { productId: 'starter-bravas', quantity: 1 }, { productId: 'starter-croquette', quantity: 4 }],
   },
 ]
 
 const initialKitchenTickets: KitchenTicket[] = [
-  { id: 'ticket-table-2-1-bar', orderId: 'order-table-2', tableId: 'table-2', round: 1, station: 'bar', createdAt: initialOrders[0].openedAt, status: 'sent', notes: initialOrders[0].notes, lines: initialOrders[0].lines.filter((line) => line.productId === 'drink-beer').map((line) => ({ ...line })) },
-  { id: 'ticket-table-2-1-kitchen', orderId: 'order-table-2', tableId: 'table-2', round: 1, station: 'kitchen', createdAt: initialOrders[0].openedAt, status: 'sent', notes: initialOrders[0].notes, lines: initialOrders[0].lines.filter((line) => line.productId !== 'drink-beer').map((line) => ({ ...line })) },
+  { id: 'ticket-table-2-1-bar', orderId: 'order-table-2', tableId: 'table-2', round: 1, station: 'bar', createdAt: initialOrders[0].openedAt, status: 'sent', notes: '', lines: initialOrders[0].lines.filter((line) => line.productId === 'drink-beer').map((line) => ({ ...line })) },
+  { id: 'ticket-table-2-1-kitchen', orderId: 'order-table-2', tableId: 'table-2', round: 1, station: 'kitchen', createdAt: initialOrders[0].openedAt, status: 'sent', notes: 'Sin picante en una ración.', lines: initialOrders[0].lines.filter((line) => line.productId !== 'drink-beer').map((line) => ({ ...line })) },
 ]
 
 const todayAt = (hours: number, minutes: number) => {
@@ -130,7 +130,7 @@ export const useServiceStore = create<ServiceState>()(
           ...(barLines.length ? [{ id: crypto.randomUUID(), orderId, tableId: order.tableId, round, station: 'bar' as const, createdAt, status: 'sent' as const, lines: barLines, notes: order.notes }] : []),
           ...(kitchenLines.length ? [{ id: crypto.randomUUID(), orderId, tableId: order.tableId, round, station: 'kitchen' as const, createdAt, status: 'sent' as const, lines: kitchenLines, notes: order.notes }] : []),
         ]
-        set({ kitchenTickets: [...kitchenTickets, ...tickets], orders: orders.map((item) => item.id === orderId ? { ...item, status: 'sent' } : item) })
+        set({ kitchenTickets: [...kitchenTickets, ...tickets], orders: orders.map((item) => item.id === orderId ? { ...item, status: 'sent', notes: '' } : item) })
       },
       setKitchenTicketStatus: (ticketId, status) => {
         const { kitchenTickets, orders } = get()
@@ -176,7 +176,7 @@ export const useServiceStore = create<ServiceState>()(
       assignReservation: (reservationId, tableId) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, tableId } : reservation) }),
       setReservationStatus: (reservationId, status) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, status } : reservation) }),
     }),
-    { name: 'salagrid-service-v4', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
+    { name: 'salagrid-service-v5', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
   ),
 )
 

@@ -64,7 +64,7 @@ function KitchenCard({ ticket, order, space, advance, products }: { ticket: Kitc
   const nextStatus = ticket.status === 'sent' ? 'preparing' : ticket.status === 'preparing' ? 'ready' : 'served'
   return <article className={`kitchen-card ${wait >= 25 && ticket.status !== 'ready' ? 'delayed' : ''}`}>
     <header><div><small>MESA · COMANDA #{ticket.round} · {ticket.station === 'bar' ? 'BARRA' : 'COCINA'}</small><strong>{table?.name ?? ticket.tableId}</strong></div><span className="kitchen-time"><Clock3 size={13} /> {wait} min</span></header>
-    <div className="kitchen-covers">{order?.covers ?? '—'} comensales · {visibleLines.reduce((sum, line) => sum + line.quantity, 0)} artículos</div>
+    <div className="kitchen-covers">{order?.covers ?? '—'} comensales · {visibleLines.reduce((sum, line) => sum + line.quantity, 0)} {visibleLines.reduce((sum, line) => sum + line.quantity, 0) === 1 ? 'artículo' : 'artículos'}</div>
     <div className="kitchen-lines">{visibleLines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
       return <div key={line.productId}><strong>{line.quantity}</strong><span>{product?.name ?? line.productId}</span>{line.note && <small>{line.note}</small>}</div>
