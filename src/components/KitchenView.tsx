@@ -67,7 +67,7 @@ function KitchenCard({ ticket, order, space, advance, products }: { ticket: Kitc
     <div className="kitchen-covers">{order?.covers ?? '—'} comensales · {visibleLines.reduce((sum, line) => sum + line.quantity, 0)} {visibleLines.reduce((sum, line) => sum + line.quantity, 0) === 1 ? 'artículo' : 'artículos'}</div>
     <div className="kitchen-lines">{visibleLines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return <div key={line.id}><strong>{line.quantity}</strong><span>{product?.name ?? line.productId}</span>{(line.seat || line.modifiers.length || line.note) && <small>{line.seat ? `Comensal ${line.seat}` : 'Compartido'}{line.modifiers.length ? ` · ${line.modifiers.map((modifier) => modifier.name).join(' · ')}` : ''}{line.note ? ` · ${line.note}` : ''}</small>}</div>
+      return <div key={line.id}><strong>{line.quantity}</strong><span>{product?.name ?? line.productId}</span>{(line.modifiers.length > 0 || line.note) && <small>{line.modifiers.length ? line.modifiers.map((modifier) => modifier.name).join(' · ') : ''}{line.modifiers.length && line.note ? ' · ' : ''}{line.note ?? ''}</small>}</div>
     })}</div>
     {ticket.notes && <p className="kitchen-note"><strong>NOTA</strong>{ticket.notes}</p>}
     <button className="kitchen-advance" onClick={() => advance(nextStatus)}>{ticket.status === 'sent' ? <><Flame size={16} /> Empezar preparación</> : ticket.status === 'preparing' ? <><BellRing size={16} /> Marcar como lista</> : <><CheckCircle2 size={16} /> Entregada en mesa</>}</button>

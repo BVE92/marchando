@@ -22,9 +22,13 @@ export interface OrderLine {
   id: string
   productId: string
   quantity: number
-  seat?: number
   modifiers: Array<{ name: string; price: number }>
   note?: string
+}
+
+export interface PaymentItem {
+  lineId: string
+  quantity: number
 }
 
 export interface Payment {
@@ -33,6 +37,7 @@ export interface Payment {
   amount: number
   createdAt: string
   reference?: string
+  items?: PaymentItem[]
 }
 
 export interface TableOrder {
@@ -46,7 +51,6 @@ export interface TableOrder {
   notes: string
   discount: number
   payments: Payment[]
-  settledSeats: number[]
 }
 
 export interface KitchenTicket {

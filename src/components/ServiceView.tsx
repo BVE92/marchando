@@ -4,7 +4,7 @@ import {
   Minus, MoveRight, Package, Plus, ReceiptText, Search, Settings2, ShoppingBag, Sparkles, Users, UtensilsCrossed, WalletCards,
 } from 'lucide-react'
 import { useFloorPlanStore } from '../store/floorPlanStore'
-import { categoryLabels, orderGross, paidAmount, pendingOrderLines, seatGross, useServiceStore } from '../store/serviceStore'
+import { categoryLabels, lineUnitPrice, orderGross, paidAmount, paidLineQuantity, pendingOrderLines, useServiceStore } from '../store/serviceStore'
 import type { FloorSpace, FloorTable } from '../types/floorPlan'
 import type { PaymentMethod, ProductCategory, TableOrder } from '../types/service'
 import './ServiceView.css'
@@ -27,14 +27,13 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const kitchenTickets = useServiceStore((state) => state.kitchenTickets)
   const addProduct = useServiceStore((state) => state.addProduct)
   const updateLine = useServiceStore((state) => state.updateLine)
-  const setLineSeat = useServiceStore((state) => state.setLineSeat)
   const toggleLineModifier = useServiceStore((state) => state.toggleLineModifier)
   const setLineNote = useServiceStore((state) => state.setLineNote)
   const sendOrderToKitchen = useServiceStore((state) => state.sendOrderToKitchen)
   const setOrderNotes = useServiceStore((state) => state.setOrderNotes)
   const setDiscount = useServiceStore((state) => state.setDiscount)
   const recordPayment = useServiceStore((state) => state.recordPayment)
-  const recordSeatPayment = useServiceStore((state) => state.recordSeatPayment)
+  const recordItemPayment = useServiceStore((state) => state.recordItemPayment)
   const transferOrder = useServiceStore((state) => state.transferOrder)
   const adjustStock = useServiceStore((state) => state.adjustStock)
   const toggleAvailability = useServiceStore((state) => state.toggleAvailability)
@@ -47,7 +46,9 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentOpen, setPaymentOpen] = useState(false)
-  const [paymentView, setPaymentView] = useState<'amount' | 'seats'>('amount')
+  const [paymentView, setPaymentView] = useState<'items' | 'equal' | 'amount'>('items')
+  const [selectedPaymentItems, setSelectedPaymentItems] = useState<Record<string, number>>({})
+  const [splitParts, setSplitParts] = useState(2)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const [transferOpen, setTransferOpen] = useState(false)
   const [transferTargetId, setTransferTargetId] = useState('')
@@ -68,6 +69,10 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const closedToday = orders.filter((item) => item.closedAt && new Date(item.closedAt).getTime() >= todayStart).length
   const lowStock = products.filter((product) => product.stock <= product.minimumStock).length
   const kitchenOrders = kitchenTickets.filter((ticket) => ['sent', 'preparing', 'ready'].includes(ticket.status)).length
+  const selectedItemsTotal = order ? Object.entries(selectedPaymentItems).reduce((total, [lineId, quantity]) => {
+    const line = order.lines.find((item) => item.id === lineId)
+    return total + (line ? lineUnitPrice(line, products) * quantity : 0)
+  }, 0) * (1 - order.discount / 100) : 0
 
   const visibleTables = space.tables.filter((table) => tableFilter === 'all' || table.status === tableFilter)
   const visibleProducts = useMemo(() => products.filter((product) => {
@@ -84,16 +89,35 @@ export function ServiceView({ space }: { space: FloorSpace }) {
     if (selectedTable.status !== 'occupied') updateTable(selectedTable.id, { status: 'occupied' }, false)
   }
 
-  const handleSeatPayment = (seat: number) => {
-    if (!order || !selectedTable) return
-    const billableSeats = Array.from({ length: order.covers }, (_, index) => index + 1).filter((item) => seatGross(order, item, products) > 0)
-    const closes = billableSeats.every((item) => item === seat || order.settledSeats.includes(item))
-    recordSeatPayment(order.id, seat, paymentMethod)
+  const handleItemPayment = () => {
+    if (!order || !selectedTable || selectedItemsTotal <= 0 || selectedItemsTotal > remaining + .01) return
+    const closes = selectedItemsTotal >= remaining - .01
+    recordItemPayment(order.id, paymentMethod, Object.entries(selectedPaymentItems).map(([lineId, quantity]) => ({ lineId, quantity })))
+    setSelectedPaymentItems({})
     if (closes) {
       updateTable(selectedTable.id, { status: 'free' }, false)
       setPaymentOpen(false)
     }
   }
+
+  const handleEqualPayment = () => {
+    if (!order || splitParts < 1) return
+    const amount = remaining / splitParts
+    const closes = splitParts === 1
+    recordPayment(order.id, paymentMethod, amount)
+    if (closes && selectedTable) {
+      updateTable(selectedTable.id, { status: 'free' }, false)
+      setPaymentOpen(false)
+    } else setSplitParts((parts) => Math.max(1, parts - 1))
+  }
+
+  const setSelectedItemQuantity = (lineId: string, quantity: number, maximum: number) => setSelectedPaymentItems((current) => {
+    const next = { ...current }
+    const accepted = Math.min(maximum, Math.max(0, quantity))
+    if (accepted) next[lineId] = accepted
+    else delete next[lineId]
+    return next
+  })
 
   const handleTransfer = () => {
     if (!order || !selectedTable || !transferTargetId) return
@@ -190,12 +214,11 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                   const wasSent = orderTickets.some((ticket) => ticket.lines.some((item) => item.id === line.id))
                   return <div className="ticket-line-wrap" key={line.id}><div className="ticket-line">
                     <span className="line-accent" style={{ background: product.accent }} />
-                    <div className="line-product"><strong>{product.name}</strong><small>{line.seat ? `Comensal ${line.seat}` : 'Compartido'} · {categoryLabels[product.category]} · IVA {product.taxRate}%</small>{line.modifiers.length > 0 && <span className="line-modifiers">{line.modifiers.map((modifier) => modifier.name).join(' · ')}</span>}{pending > 0 ? <span className="line-pending">{pending} pendiente{pending === 1 ? '' : 's'} de enviar</span> : <span className="line-sent">Enviado en {orderTickets.filter((ticket) => ticket.lines.some((item) => item.id === line.id)).length} comanda(s)</span>}</div>
+                    <div className="line-product"><strong>{product.name}</strong><small>{categoryLabels[product.category]} · IVA {product.taxRate}%</small>{line.modifiers.length > 0 && <span className="line-modifiers">{line.modifiers.map((modifier) => modifier.name).join(' · ')}</span>}{pending > 0 ? <span className="line-pending">{pending} pendiente{pending === 1 ? '' : 's'} de enviar</span> : <span className="line-sent">Enviado en {orderTickets.filter((ticket) => ticket.lines.some((item) => item.id === line.id)).length} comanda(s)</span>}</div>
                     <button className="line-config" disabled={wasSent} title={wasSent ? 'Los artículos enviados conservan su configuración' : 'Configurar artículo'} onClick={() => setEditingLineId((id) => id === line.id ? null : line.id)}><Settings2 size={14} /></button>
                     <div className="line-stepper"><button onClick={() => updateLine(order.id, line.id, line.quantity - 1)}><Minus size={13} /></button><strong>{line.quantity}</strong><button onClick={() => updateLine(order.id, line.id, line.quantity + 1)}><Plus size={13} /></button></div>
                     <strong className="line-total">{money.format((product.price + line.modifiers.reduce((sum, modifier) => sum + modifier.price, 0)) * line.quantity)}</strong>
                   </div>{editingLineId === line.id && !wasSent && <div className="line-config-panel">
-                    <div className="line-config-section"><span>ASIGNAR A</span><div className="seat-chips"><button className={!line.seat ? 'active' : ''} onClick={() => setLineSeat(order.id, line.id, undefined)}>Compartido</button>{Array.from({ length: order.covers }, (_, index) => index + 1).map((seat) => <button className={line.seat === seat ? 'active' : ''} key={seat} onClick={() => setLineSeat(order.id, line.id, seat)}>P{seat}</button>)}</div></div>
                     {!!product.modifiers?.length && <div className="line-config-section"><span>MODIFICADORES Y EXTRAS</span><div className="modifier-chips">{product.modifiers.map((modifier) => <button className={line.modifiers.some((item) => item.name === modifier.name) ? 'active' : ''} key={modifier.name} onClick={() => toggleLineModifier(order.id, line.id, modifier)}>{modifier.name}{modifier.price > 0 ? ` +${money.format(modifier.price)}` : ''}</button>)}</div></div>}
                     {!!product.allergens?.length && <div className="allergen-row"><AlertTriangle size={13} /><strong>Alérgenos:</strong> {product.allergens.join(', ')}</div>}
                     <label className="line-note-field"><span>NOTA DE ESTE ARTÍCULO</span><input value={line.note ?? ''} placeholder="Ej. sin cebolla, servir primero…" onChange={(event) => setLineNote(order.id, line.id, event.target.value)} /></label>
@@ -210,7 +233,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             <footer className="ticket-footer">
               <div className="ticket-calculation">
                 <div><span>Subtotal</span><strong>{money.format(rawSubtotal)}</strong></div>
-                {order && <div className="discount-row"><span>Descuento</span><span className="discount-options">{[0, 5, 10].map((value) => <button className={order.discount === value ? 'active' : ''} key={value} onClick={() => setDiscount(order.id, value)}>{value}%</button>)}</span><strong>-{money.format(rawSubtotal - gross)}</strong></div>}
+                {order && <div className="discount-row"><span>Descuento</span><span className="discount-options">{[0, 5, 10].map((value) => <button disabled={paid > 0} title={paid > 0 ? 'El descuento queda bloqueado al registrar el primer pago' : undefined} className={order.discount === value ? 'active' : ''} key={value} onClick={() => setDiscount(order.id, value)}>{value}%</button>)}</span><strong>-{money.format(rawSubtotal - gross)}</strong></div>}
                 <div><span>IVA incluido</span><strong>{money.format(tax)}</strong></div>
                 {paid > 0 && <div className="paid-row"><span>Ya cobrado</span><strong>-{money.format(paid)}</strong></div>}
                 <div className="grand-total"><span>{paid > 0 ? 'Pendiente' : 'Total'}</span><strong>{money.format(remaining)}</strong></div>
@@ -218,19 +241,25 @@ export function ServiceView({ space }: { space: FloorSpace }) {
 
               {paymentOpen && order ? <div className="payment-box">
                 <div className="payment-heading"><div><small>COBRO DE MESA</small><strong>Registrar pago</strong></div><button onClick={() => setPaymentOpen(false)}>Cerrar</button></div>
-                <div className="payment-view-tabs"><button className={paymentView === 'amount' ? 'active' : ''} onClick={() => setPaymentView('amount')}>Por importe</button><button className={paymentView === 'seats' ? 'active' : ''} onClick={() => setPaymentView('seats')}>Por comensal</button></div>
+                <div className="payment-view-tabs"><button className={paymentView === 'items' ? 'active' : ''} onClick={() => setPaymentView('items')}>Por artículos</button><button className={paymentView === 'equal' ? 'active' : ''} onClick={() => setPaymentView('equal')}>A partes iguales</button><button className={paymentView === 'amount' ? 'active' : ''} onClick={() => setPaymentView('amount')}>Importe libre</button></div>
                 <div className="payment-methods">
                   <button className={paymentMethod === 'card' ? 'active' : ''} onClick={() => setPaymentMethod('card')}><CreditCard size={16} /> Tarjeta</button>
                   <button className={paymentMethod === 'cash' ? 'active' : ''} onClick={() => setPaymentMethod('cash')}><Banknote size={16} /> Efectivo</button>
-                  <button className={paymentMethod === 'split' ? 'active' : ''} onClick={() => setPaymentMethod('split')}><WalletCards size={16} /> Dividido</button>
+                  <button className={paymentMethod === 'split' ? 'active' : ''} onClick={() => setPaymentMethod('split')}><WalletCards size={16} /> Mixto</button>
                 </div>
-                {paymentView === 'amount' ? <><div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
-                <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button></> : <div className="seat-payment-grid">
-                  {paid > 0 && !order.settledSeats.length ? <p className="seat-payment-warning">Ya existe un pago por importe. Finaliza esta cuenta usando el cobro convencional.</p> : Array.from({ length: order.covers }, (_, index) => index + 1).filter((seat) => seatGross(order, seat, products) > 0).map((seat) => { const settled = order.settledSeats.includes(seat); return <button disabled={settled} className={settled ? 'settled' : ''} key={seat} onClick={() => handleSeatPayment(seat)}><span><Users size={13} /> Comensal {seat}</span><strong>{settled ? 'Cobrado' : money.format(seatGross(order, seat, products))}</strong>{settled && <Check size={14} />}</button> })}
-                </div>}
+                {paymentView === 'items' ? <div className="item-payment-view"><div className="item-payment-list">{order.lines.map((line) => {
+                  const product = products.find((item) => item.id === line.productId)
+                  if (!product) return null
+                  const paidQuantity = paidLineQuantity(order, line.id)
+                  const available = Math.max(0, line.quantity - paidQuantity)
+                  const selected = selectedPaymentItems[line.id] ?? 0
+                  return <div className={`payable-line ${available === 0 ? 'settled' : ''}`} key={line.id}><div><strong>{product.name}</strong><small>{money.format(lineUnitPrice(line, products))} ud.{paidQuantity > 0 ? ` · ${paidQuantity} ya cobradas` : ''}</small></div><div className="payable-stepper"><button disabled={!selected} onClick={() => setSelectedItemQuantity(line.id, selected - 1, available)}><Minus size={12} /></button><strong>{selected}<small>/{available}</small></strong><button disabled={selected >= available} onClick={() => setSelectedItemQuantity(line.id, selected + 1, available)}><Plus size={12} /></button></div><button className="select-all-items" disabled={!available} onClick={() => setSelectedItemQuantity(line.id, selected === available ? 0 : available, available)}>{available ? selected === available ? 'Quitar' : 'Todo' : <Check size={14} />}</button></div>
+                })}</div><div className="selected-payment-total"><span>Selección actual</span><strong>{money.format(selectedItemsTotal)}</strong></div>{selectedItemsTotal > remaining + .01 && <p className="payment-selection-warning">La selección supera el saldo pendiente. Reduce algún artículo o usa importe libre.</p>}<button className="confirm-payment" disabled={!selectedItemsTotal || selectedItemsTotal > remaining + .01} onClick={handleItemPayment}><Check size={17} /> Cobrar artículos seleccionados · {money.format(selectedItemsTotal)}</button></div>
+                  : paymentView === 'equal' ? <div className="equal-payment-view"><div className="equal-parts"><button onClick={() => setSplitParts((parts) => Math.max(1, parts - 1))}><Minus size={14} /></button><div><strong>{splitParts}</strong><small>partes pendientes</small></div><button onClick={() => setSplitParts((parts) => Math.min(20, parts + 1))}><Plus size={14} /></button></div><p>Se cobra una parte ahora. Tras cada pago, SalaGrid recalcula las partes restantes manteniendo el reparto equitativo.</p><div className="equal-share"><span>Importe de esta parte</span><strong>{money.format(remaining / splitParts)}</strong></div><button className="confirm-payment" onClick={handleEqualPayment}><Users size={17} /> Cobrar 1 de {splitParts} partes · {money.format(remaining / splitParts)}</button></div>
+                    : <><div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div><button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button></>}
               </div> : <div className="ticket-actions">
                 <button className="send-order" disabled={!order || pendingItems === 0} onClick={() => order && sendOrderToKitchen(order.id)}><ChefHat size={17} /> {pendingItems ? `Enviar nueva comanda · ${pendingItems}` : orderTickets.length ? 'Todo enviado a cocina' : 'Añade artículos'}</button>
-                <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentView('amount'); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
+                <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setSelectedPaymentItems({}); setSplitParts(Math.max(2, order?.covers ?? 2)); setPaymentView('items'); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
               </div>}
             </footer>
           </> : <div className="empty-ticket"><h2>No hay mesas en este espacio</h2></div>}

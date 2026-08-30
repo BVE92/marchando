@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { KitchenTicket, KitchenTicketStatus, OrderStatus, PaymentMethod, Product, ProductCategory, Reservation, ReservationStatus, TableOrder } from '../types/service'
+import type { KitchenTicket, KitchenTicketStatus, OrderStatus, PaymentItem, PaymentMethod, Product, ProductCategory, Reservation, ReservationStatus, TableOrder } from '../types/service'
 
 const initialProducts: Product[] = [
   { id: 'drink-beer', name: 'Caña de barril', category: 'drinks', price: 2.7, taxRate: 10, stock: 48, minimumStock: 18, available: true, accent: '#d39a3d', allergens: ['Gluten'], modifiers: [{ name: 'Sin alcohol', price: 0 }, { name: 'Con limón', price: 0 }, { name: 'Jarra grande', price: 2 }] },
@@ -25,11 +25,11 @@ const initialProducts: Product[] = [
 const initialOrders: TableOrder[] = [
   {
     id: 'order-table-2', tableId: 'table-2', covers: 4,
-    openedAt: new Date(Date.now() - 34 * 60_000).toISOString(), status: 'sent', notes: '', discount: 0, payments: [], settledSeats: [],
+    openedAt: new Date(Date.now() - 34 * 60_000).toISOString(), status: 'sent', notes: '', discount: 0, payments: [],
     lines: [
-      { id: 'line-beer-1', productId: 'drink-beer', quantity: 3, modifiers: [], seat: undefined },
-      { id: 'line-bravas-1', productId: 'starter-bravas', quantity: 1, modifiers: [{ name: 'Sin picante', price: 0 }], seat: undefined },
-      { id: 'line-croquette-1', productId: 'starter-croquette', quantity: 4, modifiers: [], seat: undefined },
+      { id: 'line-beer-1', productId: 'drink-beer', quantity: 3, modifiers: [] },
+      { id: 'line-bravas-1', productId: 'starter-bravas', quantity: 1, modifiers: [{ name: 'Sin picante', price: 0 }] },
+      { id: 'line-croquette-1', productId: 'starter-croquette', quantity: 4, modifiers: [] },
     ],
   },
 ]
@@ -58,11 +58,9 @@ export const orderGross = (order: TableOrder, products: Product[]) => {
 
 export const paidAmount = (order: TableOrder) => order.payments.reduce((total, payment) => total + payment.amount, 0)
 
-export const seatGross = (order: TableOrder, seat: number, products: Product[]) => order.lines.reduce((total, line) => {
-  if (line.seat && line.seat !== seat) return total
-  const unitPrice = (products.find((product) => product.id === line.productId)?.price ?? 0) + line.modifiers.reduce((sum, modifier) => sum + modifier.price, 0)
-  return total + (line.seat ? unitPrice * line.quantity : unitPrice * line.quantity / order.covers)
-}, 0) * (1 - order.discount / 100)
+export const lineUnitPrice = (line: TableOrder['lines'][number], products: Product[]) => (products.find((product) => product.id === line.productId)?.price ?? 0) + line.modifiers.reduce((sum, modifier) => sum + modifier.price, 0)
+
+export const paidLineQuantity = (order: TableOrder, lineId: string) => order.payments.reduce((total, payment) => total + (payment.items?.find((item) => item.lineId === lineId)?.quantity ?? 0), 0)
 
 export const pendingOrderLines = (order: TableOrder, tickets: KitchenTicket[]) => order.lines.map((line) => {
   const sent = tickets.filter((ticket) => ticket.orderId === order.id).reduce((total, ticket) => total + (ticket.lines.find((item) => item.id === line.id)?.quantity ?? 0), 0)
@@ -77,7 +75,6 @@ interface ServiceState {
   openOrder: (tableId: string, covers: number) => string
   addProduct: (tableId: string, productId: string, covers: number) => string | undefined
   updateLine: (orderId: string, lineId: string, quantity: number) => void
-  setLineSeat: (orderId: string, lineId: string, seat?: number) => void
   toggleLineModifier: (orderId: string, lineId: string, modifier: { name: string; price: number }) => void
   setLineNote: (orderId: string, lineId: string, note: string) => void
   setOrderStatus: (orderId: string, status: Exclude<OrderStatus, 'closed'>) => void
@@ -86,7 +83,7 @@ interface ServiceState {
   setOrderNotes: (orderId: string, notes: string) => void
   setDiscount: (orderId: string, discount: number) => void
   recordPayment: (orderId: string, method: PaymentMethod, amount: number) => void
-  recordSeatPayment: (orderId: string, seat: number, method: PaymentMethod) => void
+  recordItemPayment: (orderId: string, method: PaymentMethod, items: PaymentItem[]) => void
   transferOrder: (orderId: string, tableId: string) => void
   adjustStock: (productId: string, delta: number) => void
   toggleAvailability: (productId: string) => void
@@ -106,7 +103,7 @@ export const useServiceStore = create<ServiceState>()(
         const existing = get().orders.find((order) => order.tableId === tableId && order.status !== 'closed')
         if (existing) return existing.id
         const id = crypto.randomUUID()
-        const order: TableOrder = { id, tableId, covers, openedAt: new Date().toISOString(), status: 'draft', lines: [], notes: '', discount: 0, payments: [], settledSeats: [] }
+        const order: TableOrder = { id, tableId, covers, openedAt: new Date().toISOString(), status: 'draft', lines: [], notes: '', discount: 0, payments: [] }
         set({ orders: [...get().orders, order] })
         return id
       },
@@ -117,7 +114,7 @@ export const useServiceStore = create<ServiceState>()(
         const order = get().orders.find((item) => item.id === orderId)
         if (!order) return undefined
         const pendingIds = new Set(pendingOrderLines(order, get().kitchenTickets).map((line) => line.id))
-        const existing = order.lines.find((line) => line.productId === productId && !line.seat && !line.modifiers.length && !line.note && pendingIds.has(line.id))
+        const existing = order.lines.find((line) => line.productId === productId && !line.modifiers.length && !line.note && pendingIds.has(line.id))
         const lineId = existing?.id ?? crypto.randomUUID()
         set({ orders: get().orders.map((order) => {
           if (order.id !== orderId) return order
@@ -128,14 +125,16 @@ export const useServiceStore = create<ServiceState>()(
         return lineId
       },
       updateLine: (orderId, lineId, quantity) => {
+        const order = get().orders.find((item) => item.id === orderId)
+        if (!order) return
         const sent = get().kitchenTickets.filter((ticket) => ticket.orderId === orderId).reduce((total, ticket) => total + (ticket.lines.find((line) => line.id === lineId)?.quantity ?? 0), 0)
-        const nextQuantity = Math.max(sent, quantity)
+        const paid = paidLineQuantity(order, lineId)
+        const nextQuantity = Math.max(sent, paid, quantity)
         set({ orders: get().orders.map((order) => order.id !== orderId ? order : {
           ...order,
           lines: nextQuantity <= 0 ? order.lines.filter((line) => line.id !== lineId) : order.lines.map((line) => line.id === lineId ? { ...line, quantity: nextQuantity } : line),
         }) })
       },
-      setLineSeat: (orderId, lineId, seat) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, lines: order.lines.map((line) => line.id === lineId ? { ...line, seat } : line) } : order) }),
       toggleLineModifier: (orderId, lineId, modifier) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, lines: order.lines.map((line) => line.id === lineId ? { ...line, modifiers: line.modifiers.some((item) => item.name === modifier.name) ? line.modifiers.filter((item) => item.name !== modifier.name) : [...line.modifiers, modifier] } : line) } : order) }),
       setLineNote: (orderId, lineId, note) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, lines: order.lines.map((line) => line.id === lineId ? { ...line, note } : line) } : order) }),
       setOrderStatus: (orderId, status) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, status } : order) }),
@@ -174,7 +173,7 @@ export const useServiceStore = create<ServiceState>()(
         })
       },
       setOrderNotes: (orderId, notes) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, notes } : order) }),
-      setDiscount: (orderId, discount) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, discount: Math.min(100, Math.max(0, discount)) } : order) }),
+      setDiscount: (orderId, discount) => set({ orders: get().orders.map((order) => order.id === orderId && !order.payments.length ? { ...order, discount: Math.min(100, Math.max(0, discount)) } : order) }),
       recordPayment: (orderId, method, amount) => {
         const { orders, products, reservations } = get()
         const order = orders.find((item) => item.id === orderId)
@@ -193,18 +192,26 @@ export const useServiceStore = create<ServiceState>()(
           reservations: closesOrder ? reservations.map((reservation) => reservation.tableId === order.tableId && reservation.status === 'seated' ? { ...reservation, status: 'completed' } : reservation) : reservations,
         })
       },
-      recordSeatPayment: (orderId, seat, method) => {
+      recordItemPayment: (orderId, method, items) => {
         const { orders, products, reservations } = get()
         const order = orders.find((item) => item.id === orderId)
-        if (!order || order.status === 'closed' || order.settledSeats.includes(seat) || paidAmount(order) > 0) return
-        const amount = seatGross(order, seat, products)
-        if (amount <= 0) return
-        const settledSeats = [...order.settledSeats, seat]
-        const billableSeats = Array.from({ length: order.covers }, (_, index) => index + 1).filter((item) => seatGross(order, item, products) > 0)
-        const closesOrder = billableSeats.every((item) => settledSeats.includes(item))
-        const payment = { id: crypto.randomUUID(), method, amount, createdAt: new Date().toISOString(), reference: `Comensal ${seat}` }
+        if (!order || order.status === 'closed') return
+        const validItems = items.map((selection) => {
+          const line = order.lines.find((item) => item.id === selection.lineId)
+          const available = line ? Math.max(0, line.quantity - paidLineQuantity(order, line.id)) : 0
+          return { lineId: selection.lineId, quantity: Math.min(available, Math.max(0, Math.floor(selection.quantity))) }
+        }).filter((selection) => selection.quantity > 0)
+        const amount = validItems.reduce((total, selection) => {
+          const line = order.lines.find((item) => item.id === selection.lineId)
+          return total + (line ? lineUnitPrice(line, products) * selection.quantity : 0)
+        }, 0) * (1 - order.discount / 100)
+        const remaining = Math.max(0, orderGross(order, products) - paidAmount(order))
+        if (amount <= 0 || amount > remaining + .01) return
+        const closesOrder = remaining - amount <= .01
+        const units = validItems.reduce((sum, item) => sum + item.quantity, 0)
+        const payment = { id: crypto.randomUUID(), method, amount, createdAt: new Date().toISOString(), reference: `${units} ${units === 1 ? 'artículo' : 'artículos'}`, items: validItems }
         set({
-          orders: orders.map((item) => item.id === orderId ? { ...item, settledSeats, payments: [...item.payments, payment], status: closesOrder ? 'closed' : item.status, closedAt: closesOrder ? new Date().toISOString() : item.closedAt } : item),
+          orders: orders.map((item) => item.id === orderId ? { ...item, payments: [...item.payments, payment], status: closesOrder ? 'closed' : item.status, closedAt: closesOrder ? new Date().toISOString() : item.closedAt } : item),
           products: closesOrder ? products.map((product) => {
             const sold = order.lines.filter((line) => line.productId === product.id).reduce((sum, line) => sum + line.quantity, 0)
             return sold ? { ...product, stock: Math.max(0, product.stock - sold) } : product
@@ -222,7 +229,7 @@ export const useServiceStore = create<ServiceState>()(
       assignReservation: (reservationId, tableId) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, tableId } : reservation) }),
       setReservationStatus: (reservationId, status) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, status } : reservation) }),
     }),
-    { name: 'salagrid-service-v6', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
+    { name: 'salagrid-service-v7', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
   ),
 )
 
