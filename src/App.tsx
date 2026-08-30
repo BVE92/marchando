@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import {
-  AppWindow, Armchair, Ban, Box, BrickWall, Building2, CheckCircle2, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
-  Grid2X2, LayoutDashboard, Layers3, Lock, Magnet, Minus, MousePointer2, PanelTop, Play, Plus, Redo2, RotateCcw, Ruler,
-  Save, Sparkles, Square, Trash2, Undo2, Unlock, Users,
+  AppWindow, Armchair, Ban, Box, BrickWall, Building2, CalendarDays, CheckCircle2, ChefHat, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
+  Grid2X2, LayoutDashboard, Layers3, Lock, Magnet, Minus, MousePointer2, PanelTop, Plus, Redo2, RotateCcw, Ruler,
+  Sparkles, Square, Trash2, Undo2, Unlock, Users, UtensilsCrossed,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
+import { KitchenView } from './components/KitchenView'
+import { ReservationsView } from './components/ReservationsView'
 import { ServiceView } from './components/ServiceView'
 import { useFloorPlanStore } from './store/floorPlanStore'
 import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from './types/floorPlan'
@@ -26,7 +28,7 @@ const spaceArea = (space: FloorSpace) => {
 
 function App() {
   const store = useFloorPlanStore()
-  const [appMode, setAppMode] = useState<'editor' | 'service'>('editor')
+  const [appMode, setAppMode] = useState<'editor' | 'service' | 'kitchen' | 'reservations'>('editor')
   const activeSpace = store.spaces.find((space) => space.id === store.activeSpaceId) ?? store.spaces[0]
   const selectedTable = store.selection?.type === 'table' ? activeSpace.tables.find((table) => table.id === store.selection?.id) : undefined
   const selectedFixture = store.selection?.type === 'fixture' ? activeSpace.fixtures.find((fixture) => fixture.id === store.selection?.id) : undefined
@@ -41,16 +43,20 @@ function App() {
         </div>
         <div className="venue-switcher">
           <span className="venue-icon"><Building2 size={18} /></span>
-          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>{appMode === 'editor' ? `${activeSpace.name} · Plano operativo` : `${activeSpace.name} · Servicio activo`}</small></div>
+          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>{activeSpace.name} · {appMode === 'editor' ? 'Plano operativo' : appMode === 'service' ? 'Servicio activo' : appMode === 'kitchen' ? 'Producción de cocina' : 'Agenda de reservas'}</small></div>
           <ChevronDown size={16} />
         </div>
         <div className="topbar-actions">
-          <div className="save-state"><span className="save-pulse" /><div><strong>{appMode === 'editor' ? 'Todo guardado' : 'Turno sincronizado'}</strong><small><Save size={11} /> Persistencia automática</small></div></div>
-          <button className="button button-primary" onClick={() => setAppMode((mode) => mode === 'editor' ? 'service' : 'editor')}>{appMode === 'editor' ? <Play size={14} fill="currentColor" /> : <LayoutDashboard size={14} />} {appMode === 'editor' ? 'Vista de servicio' : 'Volver al plano'}</button>
+          <nav className="mode-nav" aria-label="Áreas de SalaGrid">
+            <button className={appMode === 'service' ? 'active' : ''} onClick={() => setAppMode('service')}><UtensilsCrossed size={14} /> Sala</button>
+            <button className={appMode === 'kitchen' ? 'active' : ''} onClick={() => setAppMode('kitchen')}><ChefHat size={14} /> Cocina</button>
+            <button className={appMode === 'reservations' ? 'active' : ''} onClick={() => setAppMode('reservations')}><CalendarDays size={14} /> Reservas</button>
+            <button className={`editor-nav ${appMode === 'editor' ? 'active' : ''}`} onClick={() => setAppMode('editor')}><LayoutDashboard size={14} /> Plano</button>
+          </nav>
         </div>
       </header>
 
-      {appMode === 'service' ? <ServiceView space={activeSpace} /> : <main className="workspace">
+      {appMode === 'service' ? <ServiceView space={activeSpace} /> : appMode === 'kitchen' ? <KitchenView space={activeSpace} /> : appMode === 'reservations' ? <ReservationsView space={activeSpace} /> : <main className="workspace">
         <aside className="left-panel">
           <div className="panel-intro">
             <span className="panel-intro-icon"><Sparkles size={15} /></span>

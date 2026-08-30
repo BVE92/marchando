@@ -1,6 +1,7 @@
 export type ProductCategory = 'drinks' | 'starters' | 'mains' | 'menus' | 'desserts'
-export type OrderStatus = 'draft' | 'sent' | 'served' | 'closed'
+export type OrderStatus = 'draft' | 'sent' | 'preparing' | 'ready' | 'served' | 'closed'
 export type PaymentMethod = 'card' | 'cash' | 'split'
+export type ReservationStatus = 'booked' | 'seated' | 'completed' | 'cancelled'
 
 export interface Product {
   id: string
@@ -38,4 +39,15 @@ export interface TableOrder {
   notes: string
   discount: number
   payments: Payment[]
+}
+
+export interface Reservation {
+  id: string
+  guestName: string
+  phone: string
+  partySize: number
+  time: string
+  tableId?: string
+  notes: string
+  status: ReservationStatus
 }

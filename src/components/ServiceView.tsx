@@ -54,7 +54,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const dailySales = orders.reduce((sum, item) => sum + item.payments.filter((payment) => new Date(payment.createdAt).getTime() >= todayStart).reduce((paidTotal, payment) => paidTotal + payment.amount, 0), 0)
   const closedToday = orders.filter((item) => item.closedAt && new Date(item.closedAt).getTime() >= todayStart).length
   const lowStock = products.filter((product) => product.stock <= product.minimumStock).length
-  const kitchenOrders = openOrders.filter((item) => item.status === 'sent').length
+  const kitchenOrders = openOrders.filter((item) => ['sent', 'preparing', 'ready'].includes(item.status)).length
 
   const visibleTables = space.tables.filter((table) => tableFilter === 'all' || table.status === tableFilter)
   const visibleProducts = useMemo(() => products.filter((product) => {
@@ -139,7 +139,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
           {selectedTable ? <>
             <header className="ticket-heading">
               <div className="ticket-table"><span className={`ticket-table-icon ${selectedTable.status}`}><UtensilsCrossed size={19} /></span><div><small>CUENTA ACTIVA</small><h1>{selectedTable.name}</h1><p><Users size={13} /> {order?.covers ?? selectedTable.seats} comensales {order && <><i /> <Clock3 size={13} /> {elapsedLabel(order.openedAt)}</>}</p></div></div>
-              <span className={`order-stage ${order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : order.status === 'draft' ? 'Tomando nota' : order.status === 'sent' ? 'En cocina' : 'Servida'}</span>
+              <span className={`order-stage ${order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : order.status === 'draft' ? 'Tomando nota' : order.status === 'sent' ? 'Pendiente de cocina' : order.status === 'preparing' ? 'Preparando' : order.status === 'ready' ? 'Lista para servir' : 'Servida'}</span>
             </header>
 
             <div className="ticket-body">
@@ -179,7 +179,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 <div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
                 <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button>
               </div> : <div className="ticket-actions">
-                <button className="send-order" disabled={!order?.lines.length} onClick={() => order && setOrderStatus(order.id, order.status === 'draft' ? 'sent' : 'served')}><ChefHat size={17} /> {!order || order.status === 'draft' ? 'Enviar a cocina' : order.status === 'sent' ? 'Marcar como servido' : 'Comanda servida'}</button>
+                <button className="send-order" disabled={!order?.lines.length || (order.status !== 'draft' && order.status !== 'ready')} onClick={() => order && setOrderStatus(order.id, order.status === 'draft' ? 'sent' : 'served')}><ChefHat size={17} /> {!order || order.status === 'draft' ? 'Enviar a cocina' : order.status === 'ready' ? 'Entregar en mesa' : order.status === 'served' ? 'Comanda servida' : 'Cocina preparando'}</button>
                 <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
               </div>}
             </footer>

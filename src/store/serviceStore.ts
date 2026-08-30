@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { OrderStatus, PaymentMethod, Product, ProductCategory, TableOrder } from '../types/service'
+import type { OrderStatus, PaymentMethod, Product, ProductCategory, Reservation, ReservationStatus, TableOrder } from '../types/service'
 
 const initialProducts: Product[] = [
   { id: 'drink-beer', name: 'Caña de barril', category: 'drinks', price: 2.7, taxRate: 10, stock: 48, minimumStock: 18, available: true, accent: '#d39a3d' },
@@ -30,6 +30,18 @@ const initialOrders: TableOrder[] = [
   },
 ]
 
+const todayAt = (hours: number, minutes: number) => {
+  const date = new Date()
+  date.setHours(hours, minutes, 0, 0)
+  return date.toISOString()
+}
+
+const initialReservations: Reservation[] = [
+  { id: 'reservation-1', guestName: 'Laura Gómez', phone: '612 340 821', partySize: 6, time: todayAt(20, 30), tableId: 'table-3', notes: 'Celebración de cumpleaños.', status: 'booked' },
+  { id: 'reservation-2', guestName: 'Carlos Martín', phone: '633 208 117', partySize: 4, time: todayAt(21, 0), notes: 'Prefiere una mesa tranquila.', status: 'booked' },
+  { id: 'reservation-3', guestName: 'Ana Ruiz', phone: '654 910 332', partySize: 2, time: todayAt(21, 30), notes: '', status: 'booked' },
+]
+
 export const orderGross = (order: TableOrder, products: Product[]) => {
   const subtotal = order.lines.reduce((total, line) => total + (products.find((product) => product.id === line.productId)?.price ?? 0) * line.quantity, 0)
   return Math.max(0, subtotal * (1 - order.discount / 100))
@@ -40,6 +52,7 @@ export const paidAmount = (order: TableOrder) => order.payments.reduce((total, p
 interface ServiceState {
   products: Product[]
   orders: TableOrder[]
+  reservations: Reservation[]
   openOrder: (tableId: string, covers: number) => string
   addProduct: (tableId: string, productId: string, covers: number) => void
   updateLine: (orderId: string, productId: string, quantity: number) => void
@@ -49,6 +62,9 @@ interface ServiceState {
   recordPayment: (orderId: string, method: PaymentMethod, amount: number) => void
   adjustStock: (productId: string, delta: number) => void
   toggleAvailability: (productId: string) => void
+  addReservation: (reservation: Omit<Reservation, 'id' | 'status'>) => void
+  assignReservation: (reservationId: string, tableId?: string) => void
+  setReservationStatus: (reservationId: string, status: ReservationStatus) => void
 }
 
 export const useServiceStore = create<ServiceState>()(
@@ -56,6 +72,7 @@ export const useServiceStore = create<ServiceState>()(
     (set, get) => ({
       products: initialProducts,
       orders: initialOrders,
+      reservations: initialReservations,
       openOrder: (tableId, covers) => {
         const existing = get().orders.find((order) => order.tableId === tableId && order.status !== 'closed')
         if (existing) return existing.id
@@ -84,7 +101,7 @@ export const useServiceStore = create<ServiceState>()(
       setOrderNotes: (orderId, notes) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, notes } : order) }),
       setDiscount: (orderId, discount) => set({ orders: get().orders.map((order) => order.id === orderId ? { ...order, discount: Math.min(100, Math.max(0, discount)) } : order) }),
       recordPayment: (orderId, method, amount) => {
-        const { orders, products } = get()
+        const { orders, products, reservations } = get()
         const order = orders.find((item) => item.id === orderId)
         if (!order || order.status === 'closed') return
         const remaining = Math.max(0, orderGross(order, products) - paidAmount(order))
@@ -98,12 +115,16 @@ export const useServiceStore = create<ServiceState>()(
             const sold = order.lines.find((line) => line.productId === product.id)?.quantity ?? 0
             return sold ? { ...product, stock: Math.max(0, product.stock - sold) } : product
           }) : products,
+          reservations: closesOrder ? reservations.map((reservation) => reservation.tableId === order.tableId && reservation.status === 'seated' ? { ...reservation, status: 'completed' } : reservation) : reservations,
         })
       },
       adjustStock: (productId, delta) => set({ products: get().products.map((product) => product.id === productId ? { ...product, stock: Math.max(0, product.stock + delta) } : product) }),
       toggleAvailability: (productId) => set({ products: get().products.map((product) => product.id === productId ? { ...product, available: !product.available } : product) }),
+      addReservation: (reservation) => set({ reservations: [...get().reservations, { ...reservation, id: crypto.randomUUID(), status: 'booked' }] }),
+      assignReservation: (reservationId, tableId) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, tableId } : reservation) }),
+      setReservationStatus: (reservationId, status) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, status } : reservation) }),
     }),
-    { name: 'salagrid-service-v2', partialize: ({ products, orders }) => ({ products, orders }) },
+    { name: 'salagrid-service-v3', partialize: ({ products, orders, reservations }) => ({ products, orders, reservations }) },
   ),
 )
 
