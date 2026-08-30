@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
-  Banknote, BellRing, Check, ChefHat, ChevronRight, CircleDollarSign, Clock3, Coffee, CreditCard,
-  Minus, Package, Plus, ReceiptText, Search, ShoppingBag, Sparkles, Users, UtensilsCrossed, WalletCards,
+  AlertTriangle, Banknote, BellRing, Check, ChefHat, ChevronRight, CircleDollarSign, Clock3, Coffee, CreditCard,
+  Minus, MoveRight, Package, Plus, ReceiptText, Search, Settings2, ShoppingBag, Sparkles, Users, UtensilsCrossed, WalletCards,
 } from 'lucide-react'
 import { useFloorPlanStore } from '../store/floorPlanStore'
-import { categoryLabels, orderGross, paidAmount, pendingOrderLines, useServiceStore } from '../store/serviceStore'
+import { categoryLabels, orderGross, paidAmount, pendingOrderLines, seatGross, useServiceStore } from '../store/serviceStore'
 import type { FloorSpace, FloorTable } from '../types/floorPlan'
 import type { PaymentMethod, ProductCategory, TableOrder } from '../types/service'
 import './ServiceView.css'
@@ -27,10 +27,15 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const kitchenTickets = useServiceStore((state) => state.kitchenTickets)
   const addProduct = useServiceStore((state) => state.addProduct)
   const updateLine = useServiceStore((state) => state.updateLine)
+  const setLineSeat = useServiceStore((state) => state.setLineSeat)
+  const toggleLineModifier = useServiceStore((state) => state.toggleLineModifier)
+  const setLineNote = useServiceStore((state) => state.setLineNote)
   const sendOrderToKitchen = useServiceStore((state) => state.sendOrderToKitchen)
   const setOrderNotes = useServiceStore((state) => state.setOrderNotes)
   const setDiscount = useServiceStore((state) => state.setDiscount)
   const recordPayment = useServiceStore((state) => state.recordPayment)
+  const recordSeatPayment = useServiceStore((state) => state.recordSeatPayment)
+  const transferOrder = useServiceStore((state) => state.transferOrder)
   const adjustStock = useServiceStore((state) => state.adjustStock)
   const toggleAvailability = useServiceStore((state) => state.toggleAvailability)
   const updateTable = useFloorPlanStore((state) => state.updateTable)
@@ -42,13 +47,17 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentOpen, setPaymentOpen] = useState(false)
+  const [paymentView, setPaymentView] = useState<'amount' | 'seats'>('amount')
+  const [editingLineId, setEditingLineId] = useState<string | null>(null)
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [transferTargetId, setTransferTargetId] = useState('')
 
   const selectedTable = space.tables.find((table) => table.id === selectedTableId) ?? space.tables[0]
   const order = selectedTable ? activeOrderFor(selectedTable.id, orders) : undefined
   const gross = order ? orderGross(order, products) : 0
   const paid = order ? paidAmount(order) : 0
   const remaining = Math.max(0, gross - paid)
-  const rawSubtotal = order?.lines.reduce((sum, line) => sum + (products.find((product) => product.id === line.productId)?.price ?? 0) * line.quantity, 0) ?? 0
+  const rawSubtotal = order?.lines.reduce((sum, line) => sum + ((products.find((product) => product.id === line.productId)?.price ?? 0) + line.modifiers.reduce((modifierTotal, modifier) => modifierTotal + modifier.price, 0)) * line.quantity, 0) ?? 0
   const tax = gross - gross / 1.1
   const pendingLines = order ? pendingOrderLines(order, kitchenTickets) : []
   const pendingItems = pendingLines.reduce((sum, line) => sum + line.quantity, 0)
@@ -69,8 +78,31 @@ export function ServiceView({ space }: { space: FloorSpace }) {
 
   const handleAddProduct = (productId: string) => {
     if (!selectedTable) return
-    addProduct(selectedTable.id, productId, selectedTable.seats)
+    const lineId = addProduct(selectedTable.id, productId, selectedTable.seats)
+    const product = products.find((item) => item.id === productId)
+    if (lineId && (product?.modifiers?.length || product?.allergens?.length)) setEditingLineId(lineId)
     if (selectedTable.status !== 'occupied') updateTable(selectedTable.id, { status: 'occupied' }, false)
+  }
+
+  const handleSeatPayment = (seat: number) => {
+    if (!order || !selectedTable) return
+    const billableSeats = Array.from({ length: order.covers }, (_, index) => index + 1).filter((item) => seatGross(order, item, products) > 0)
+    const closes = billableSeats.every((item) => item === seat || order.settledSeats.includes(item))
+    recordSeatPayment(order.id, seat, paymentMethod)
+    if (closes) {
+      updateTable(selectedTable.id, { status: 'free' }, false)
+      setPaymentOpen(false)
+    }
+  }
+
+  const handleTransfer = () => {
+    if (!order || !selectedTable || !transferTargetId) return
+    transferOrder(order.id, transferTargetId)
+    updateTable(selectedTable.id, { status: 'free' }, false)
+    updateTable(transferTargetId, { status: 'occupied' }, false)
+    setSelectedTableId(transferTargetId)
+    setTransferTargetId('')
+    setTransferOpen(false)
   }
 
   const handlePayment = () => {
@@ -143,8 +175,10 @@ export function ServiceView({ space }: { space: FloorSpace }) {
           {selectedTable ? <>
             <header className="ticket-heading">
               <div className="ticket-table"><span className={`ticket-table-icon ${selectedTable.status}`}><UtensilsCrossed size={19} /></span><div><small>CUENTA ACTIVA</small><h1>{selectedTable.name}</h1><p><Users size={13} /> {order?.covers ?? selectedTable.seats} comensales {order && <><i /> <Clock3 size={13} /> {elapsedLabel(order.openedAt)}</>}</p></div></div>
-              <span className={`order-stage ${pendingItems ? 'draft' : order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : pendingItems ? `${pendingItems} nuevo${pendingItems === 1 ? '' : 's'} sin enviar` : order.status === 'sent' ? 'Pendiente de cocina' : order.status === 'preparing' ? 'Preparando' : order.status === 'ready' ? 'Lista para servir' : 'Todo servido'}</span>
+              <div className="ticket-heading-actions">{order && <button className="transfer-trigger" onClick={() => setTransferOpen((open) => !open)}><MoveRight size={14} /> Mover</button>}<span className={`order-stage ${pendingItems ? 'draft' : order?.status ?? 'empty'}`}>{!order ? 'Sin abrir' : pendingItems ? `${pendingItems} nuevo${pendingItems === 1 ? '' : 's'} sin enviar` : order.status === 'sent' ? 'Pendiente de cocina' : order.status === 'preparing' ? 'Preparando' : order.status === 'ready' ? 'Lista para servir' : 'Todo servido'}</span></div>
             </header>
+
+            {transferOpen && order && <div className="transfer-panel"><div><strong>Trasladar cuenta</strong><small>Las comandas activas seguirán a la nueva mesa</small></div><select value={transferTargetId} onChange={(event) => setTransferTargetId(event.target.value)}><option value="">Seleccionar mesa libre</option>{space.tables.filter((table) => table.id !== selectedTable.id && table.status === 'free').map((table) => <option value={table.id} key={table.id}>{table.name} · {table.seats} plazas</option>)}</select><button disabled={!transferTargetId} onClick={handleTransfer}>Confirmar traslado</button></div>}
 
             <div className="ticket-body">
               {!order?.lines.length ? <div className="empty-ticket"><span><ReceiptText size={31} /></span><h2>La cuenta está vacía</h2><p>Selecciona artículos de la carta para abrir la mesa y empezar la comanda.</p></div> : <>
@@ -152,12 +186,21 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 <div className="ticket-lines">{order.lines.map((line) => {
                   const product = products.find((item) => item.id === line.productId)
                   if (!product) return null
-                  return <div className="ticket-line" key={line.productId}>
+                  const pending = pendingLines.find((item) => item.id === line.id)?.quantity ?? 0
+                  const wasSent = orderTickets.some((ticket) => ticket.lines.some((item) => item.id === line.id))
+                  return <div className="ticket-line-wrap" key={line.id}><div className="ticket-line">
                     <span className="line-accent" style={{ background: product.accent }} />
-                    <div className="line-product"><strong>{product.name}</strong><small>{categoryLabels[product.category]} · IVA {product.taxRate}%</small>{(() => { const pending = pendingLines.find((item) => item.productId === line.productId)?.quantity ?? 0; return pending > 0 ? <span className="line-pending">{pending} pendiente{pending === 1 ? '' : 's'} de enviar</span> : <span className="line-sent">Enviado en {orderTickets.filter((ticket) => ticket.lines.some((item) => item.productId === line.productId)).length} comanda(s)</span> })()}</div>
-                    <div className="line-stepper"><button onClick={() => updateLine(order.id, line.productId, line.quantity - 1)}><Minus size={13} /></button><strong>{line.quantity}</strong><button onClick={() => updateLine(order.id, line.productId, line.quantity + 1)}><Plus size={13} /></button></div>
-                    <strong className="line-total">{money.format(product.price * line.quantity)}</strong>
-                  </div>
+                    <div className="line-product"><strong>{product.name}</strong><small>{line.seat ? `Comensal ${line.seat}` : 'Compartido'} · {categoryLabels[product.category]} · IVA {product.taxRate}%</small>{line.modifiers.length > 0 && <span className="line-modifiers">{line.modifiers.map((modifier) => modifier.name).join(' · ')}</span>}{pending > 0 ? <span className="line-pending">{pending} pendiente{pending === 1 ? '' : 's'} de enviar</span> : <span className="line-sent">Enviado en {orderTickets.filter((ticket) => ticket.lines.some((item) => item.id === line.id)).length} comanda(s)</span>}</div>
+                    <button className="line-config" disabled={wasSent} title={wasSent ? 'Los artículos enviados conservan su configuración' : 'Configurar artículo'} onClick={() => setEditingLineId((id) => id === line.id ? null : line.id)}><Settings2 size={14} /></button>
+                    <div className="line-stepper"><button onClick={() => updateLine(order.id, line.id, line.quantity - 1)}><Minus size={13} /></button><strong>{line.quantity}</strong><button onClick={() => updateLine(order.id, line.id, line.quantity + 1)}><Plus size={13} /></button></div>
+                    <strong className="line-total">{money.format((product.price + line.modifiers.reduce((sum, modifier) => sum + modifier.price, 0)) * line.quantity)}</strong>
+                  </div>{editingLineId === line.id && !wasSent && <div className="line-config-panel">
+                    <div className="line-config-section"><span>ASIGNAR A</span><div className="seat-chips"><button className={!line.seat ? 'active' : ''} onClick={() => setLineSeat(order.id, line.id, undefined)}>Compartido</button>{Array.from({ length: order.covers }, (_, index) => index + 1).map((seat) => <button className={line.seat === seat ? 'active' : ''} key={seat} onClick={() => setLineSeat(order.id, line.id, seat)}>P{seat}</button>)}</div></div>
+                    {!!product.modifiers?.length && <div className="line-config-section"><span>MODIFICADORES Y EXTRAS</span><div className="modifier-chips">{product.modifiers.map((modifier) => <button className={line.modifiers.some((item) => item.name === modifier.name) ? 'active' : ''} key={modifier.name} onClick={() => toggleLineModifier(order.id, line.id, modifier)}>{modifier.name}{modifier.price > 0 ? ` +${money.format(modifier.price)}` : ''}</button>)}</div></div>}
+                    {!!product.allergens?.length && <div className="allergen-row"><AlertTriangle size={13} /><strong>Alérgenos:</strong> {product.allergens.join(', ')}</div>}
+                    <label className="line-note-field"><span>NOTA DE ESTE ARTÍCULO</span><input value={line.note ?? ''} placeholder="Ej. sin cebolla, servir primero…" onChange={(event) => setLineNote(order.id, line.id, event.target.value)} /></label>
+                    <button className="line-config-done" onClick={() => setEditingLineId(null)}><Check size={14} /> Aplicar configuración</button>
+                  </div>}</div>
                 })}</div>
               </>}
             </div>
@@ -175,16 +218,19 @@ export function ServiceView({ space }: { space: FloorSpace }) {
 
               {paymentOpen && order ? <div className="payment-box">
                 <div className="payment-heading"><div><small>COBRO DE MESA</small><strong>Registrar pago</strong></div><button onClick={() => setPaymentOpen(false)}>Cerrar</button></div>
+                <div className="payment-view-tabs"><button className={paymentView === 'amount' ? 'active' : ''} onClick={() => setPaymentView('amount')}>Por importe</button><button className={paymentView === 'seats' ? 'active' : ''} onClick={() => setPaymentView('seats')}>Por comensal</button></div>
                 <div className="payment-methods">
                   <button className={paymentMethod === 'card' ? 'active' : ''} onClick={() => setPaymentMethod('card')}><CreditCard size={16} /> Tarjeta</button>
                   <button className={paymentMethod === 'cash' ? 'active' : ''} onClick={() => setPaymentMethod('cash')}><Banknote size={16} /> Efectivo</button>
                   <button className={paymentMethod === 'split' ? 'active' : ''} onClick={() => setPaymentMethod('split')}><WalletCards size={16} /> Dividido</button>
                 </div>
-                <div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
-                <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button>
+                {paymentView === 'amount' ? <><div className="payment-amount"><label><span>Importe</span><div><input autoFocus value={paymentAmount} inputMode="decimal" placeholder="0,00" onChange={(event) => setPaymentAmount(event.target.value)} /><strong>€</strong></div></label><button onClick={() => setPaymentAmount((remaining / 2).toFixed(2))}>50%</button><button onClick={() => setPaymentAmount(remaining.toFixed(2))}>Todo</button></div>
+                <button className="confirm-payment" disabled={!paymentAmount} onClick={handlePayment}><Check size={17} /> Confirmar {paymentAmount ? money.format(Number(paymentAmount.replace(',', '.')) || 0) : 'cobro'}</button></> : <div className="seat-payment-grid">
+                  {paid > 0 && !order.settledSeats.length ? <p className="seat-payment-warning">Ya existe un pago por importe. Finaliza esta cuenta usando el cobro convencional.</p> : Array.from({ length: order.covers }, (_, index) => index + 1).filter((seat) => seatGross(order, seat, products) > 0).map((seat) => { const settled = order.settledSeats.includes(seat); return <button disabled={settled} className={settled ? 'settled' : ''} key={seat} onClick={() => handleSeatPayment(seat)}><span><Users size={13} /> Comensal {seat}</span><strong>{settled ? 'Cobrado' : money.format(seatGross(order, seat, products))}</strong>{settled && <Check size={14} />}</button> })}
+                </div>}
               </div> : <div className="ticket-actions">
                 <button className="send-order" disabled={!order || pendingItems === 0} onClick={() => order && sendOrderToKitchen(order.id)}><ChefHat size={17} /> {pendingItems ? `Enviar nueva comanda · ${pendingItems}` : orderTickets.length ? 'Todo enviado a cocina' : 'Añade artículos'}</button>
-                <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
+                <button className="charge-order" disabled={!order?.lines.length} onClick={() => { setPaymentAmount(remaining.toFixed(2)); setPaymentView('amount'); setPaymentOpen(true) }}><CreditCard size={17} /> Cobrar <strong>{money.format(remaining)}</strong></button>
               </div>}
             </footer>
           </> : <div className="empty-ticket"><h2>No hay mesas en este espacio</h2></div>}
@@ -197,7 +243,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
           <div className={`product-grid ${catalogMode}`}>
             {visibleProducts.map((product) => catalogMode === 'menu' ? <button className="product-card" disabled={!product.available || product.stock <= 0 || !selectedTable} key={product.id} onClick={() => handleAddProduct(product.id)}>
               <span className="product-code" style={{ '--product-accent': product.accent } as React.CSSProperties}>{categoryIcons[product.category]}</span>
-              <span className="product-copy"><strong>{product.name}</strong><small>{product.stock <= product.minimumStock ? `Stock bajo · ${product.stock}` : `${product.stock} disponibles`}</small></span>
+              <span className="product-copy"><strong>{product.name}</strong><small>{product.stock <= product.minimumStock ? `Stock bajo · ${product.stock}` : `${product.stock} disponibles`}{product.allergens?.length ? ` · ${product.allergens.length} alérg.` : ''}</small></span>
               <span className="product-price">{money.format(product.price)}</span><Plus className="product-add" size={15} />
             </button> : <div className={`stock-card ${product.stock <= product.minimumStock ? 'low' : ''}`} key={product.id}>
               <span className="stock-dot" style={{ background: product.accent }} /><div><strong>{product.name}</strong><small>Mínimo {product.minimumStock} uds. · {product.available ? 'En carta' : 'Oculto'}</small></div>

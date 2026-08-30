@@ -14,11 +14,16 @@ export interface Product {
   minimumStock: number
   available: boolean
   accent: string
+  allergens?: string[]
+  modifiers?: Array<{ name: string; price: number }>
 }
 
 export interface OrderLine {
+  id: string
   productId: string
   quantity: number
+  seat?: number
+  modifiers: Array<{ name: string; price: number }>
   note?: string
 }
 
@@ -27,6 +32,7 @@ export interface Payment {
   method: PaymentMethod
   amount: number
   createdAt: string
+  reference?: string
 }
 
 export interface TableOrder {
@@ -40,6 +46,7 @@ export interface TableOrder {
   notes: string
   discount: number
   payments: Payment[]
+  settledSeats: number[]
 }
 
 export interface KitchenTicket {
