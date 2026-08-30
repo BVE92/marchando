@@ -22,8 +22,18 @@ export interface OrderLine {
   id: string
   productId: string
   quantity: number
+  fulfilledQuantity?: number
   modifiers: Array<{ name: string; price: number }>
   note?: string
+}
+
+export interface OrderAdjustment {
+  id: string
+  lineId: string
+  type: 'void' | 'complimentary'
+  quantity: number
+  reason: string
+  createdAt: string
 }
 
 export interface PaymentItem {
@@ -51,6 +61,8 @@ export interface TableOrder {
   notes: string
   discount: number
   payments: Payment[]
+  adjustments: OrderAdjustment[]
+  mergedIntoOrderId?: string
 }
 
 export interface KitchenTicket {
