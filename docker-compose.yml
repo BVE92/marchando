@@ -1,9 +1,50 @@
 services:
+  db:
+    image: postgres:17-alpine
+    container_name: salagrid-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: salagrid
+      POSTGRES_USER: salagrid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-salagrid-local-db}
+    volumes:
+      - salagrid-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salagrid -d salagrid"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      target: api
+    image: salagrid-api:latest
+    container_name: salagrid-api
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://salagrid:${POSTGRES_PASSWORD:-salagrid-local-db}@db:5432/salagrid
+      JWT_SECRET: ${JWT_SECRET:-salagrid-change-this-secret}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-SalaGrid2026!}
+      WAITER_PASSWORD: ${WAITER_PASSWORD:-SalaGrid2026!}
+      KITCHEN_PASSWORD: ${KITCHEN_PASSWORD:-SalaGrid2026!}
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: .
+      target: web
     image: salagrid:latest
     container_name: salagrid-web
     restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
     ports:
       - "8083:80"
+
+volumes:
+  salagrid-db-data:

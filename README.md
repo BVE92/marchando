@@ -1,6 +1,6 @@
 # SalaGrid
 
-Editor visual de espacios para bares y restaurantes. El objetivo es permitir que cada local reproduzca su distribución real, coloque mesas libremente y gestione su capacidad y estado desde una interfaz clara.
+Sistema operativo visual para bares y restaurantes. Combina plano real del local, servicio de mesas, comandas, cocina, reservas, cobros e inventario en una interfaz compartida.
 
 ## Prototipo actual
 
@@ -25,6 +25,12 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 - Duplicado y eliminación de elementos.
 - Historial para deshacer y rehacer.
 - Persistencia automática en el navegador.
+- Servicio de mesas, comandas sucesivas y estaciones de barra y cocina.
+- Cobro por artículos, por importe o a partes iguales.
+- Anulaciones, invitaciones, traslados, unión de cuentas y ticket imprimible.
+- Autenticación con perfiles de gerencia, sala y cocina.
+- Estado persistente en PostgreSQL y sincronización multiusuario mediante WebSockets.
+- Registro de auditoría vinculado a cada usuario.
 
 ## Tecnología
 
@@ -32,28 +38,32 @@ Editor visual de espacios para bares y restaurantes. El objetivo es permitir que
 - Vite.
 - Konva y react-konva para el editor 2D.
 - Zustand para estado e historial local.
+- Express, PostgreSQL y Socket.IO para API, persistencia y tiempo real.
+- JWT y bcrypt para sesiones y credenciales.
 - Lucide para iconografía.
 
 ## Desarrollo local
 
-Requisitos: Node.js 24 LTS y pnpm. Para la futura API se utilizará JDK 21.
+Requisitos: Node.js 24 LTS, pnpm y Docker.
 
 ```bash
 pnpm install
-pnpm dev
+docker compose up -d --build
 ```
 
-Compilación de producción:
+La aplicación queda disponible en `http://localhost:8083`. Los perfiles de demostración se muestran en la pantalla de acceso y toman sus contraseñas de las variables definidas en `.env`.
+
+Desarrollo del frontend y la API por separado:
 
 ```bash
-pnpm build
-pnpm preview
+pnpm dev
+pnpm dev:api
 ```
 
-## Próximas fases
+Antes del primer arranque, copia `.env.example` como `.env` y sustituye todas las credenciales.
 
-1. Zoom, desplazamiento y selección múltiple.
-2. Calibración sobre un plano o fotografía importados.
-3. Modo servicio con ocupación, reservas y tiempos de mesa.
-4. API Spring Boot y PostgreSQL.
-5. Autenticación, sincronización en tiempo real y despliegue con Docker.
+## Arquitectura
+
+- `web`: React servido por Nginx; también actúa como proxy de API y WebSockets.
+- `api`: servicio Node/Express con autenticación, sincronización y auditoría.
+- `db`: PostgreSQL con volumen persistente.

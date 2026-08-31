@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import {
-  AppWindow, Armchair, Ban, Box, BrickWall, Building2, CalendarDays, CheckCircle2, ChefHat, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
-  Grid2X2, LayoutDashboard, Layers3, Lock, Magnet, Minus, MousePointer2, PanelTop, Plus, Redo2, RotateCcw, Ruler,
-  Sparkles, Square, Trash2, Undo2, Unlock, Users, UtensilsCrossed,
+  Activity, AppWindow, Armchair, Ban, Box, BrickWall, Building2, CalendarDays, CheckCircle2, ChefHat, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
+  Grid2X2, LayoutDashboard, Layers3, Lock, LogOut, Magnet, Minus, MousePointer2, PanelTop, Plus, Redo2, RotateCcw, Ruler,
+  Sparkles, Square, Trash2, Undo2, Unlock, Users, UtensilsCrossed, Wifi, WifiOff,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
+import { AuditPanel } from './components/AuditPanel'
 import { KitchenView } from './components/KitchenView'
 import { ReservationsView } from './components/ReservationsView'
 import { ServiceView } from './components/ServiceView'
+import { LoginView } from './components/LoginView'
+import { SyncBridge } from './components/SyncBridge'
+import { roleLabels, useAuthStore } from './store/authStore'
 import { useFloorPlanStore } from './store/floorPlanStore'
+import { useSyncStore } from './store/syncStore'
 import type { FixtureKind, FloorFixture, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from './types/floorPlan'
+import type { SessionUser } from './store/authStore'
 import './App.css'
 
 const shapeLabels: Record<TableShape, string> = { round: 'Redonda', oval: 'Ovalada', square: 'Cuadrada', rectangle: 'Rectangular' }
@@ -27,8 +33,20 @@ const spaceArea = (space: FloorSpace) => {
 }
 
 function App() {
+  const user = useAuthStore((state) => state.user)
+  if (!user) return <LoginView />
+  return <><SyncBridge /><WorkspaceApp user={user} /></>
+}
+
+function WorkspaceApp({ user }: { user: SessionUser }) {
   const store = useFloorPlanStore()
-  const [appMode, setAppMode] = useState<'editor' | 'service' | 'kitchen' | 'reservations'>('editor')
+  const logout = useAuthStore((state) => state.logout)
+  const syncStatus = useSyncStore((state) => state.status)
+  const presence = useSyncStore((state) => state.presence)
+  const [appMode, setAppMode] = useState<'editor' | 'service' | 'kitchen' | 'reservations'>(user.role === 'kitchen' ? 'kitchen' : 'service')
+  const [auditOpen, setAuditOpen] = useState(false)
+  const canServe = user.role !== 'kitchen'
+  const canManage = user.role === 'manager'
   const activeSpace = store.spaces.find((space) => space.id === store.activeSpaceId) ?? store.spaces[0]
   const selectedTable = store.selection?.type === 'table' ? activeSpace.tables.find((table) => table.id === store.selection?.id) : undefined
   const selectedFixture = store.selection?.type === 'fixture' ? activeSpace.fixtures.find((fixture) => fixture.id === store.selection?.id) : undefined
@@ -48,11 +66,14 @@ function App() {
         </div>
         <div className="topbar-actions">
           <nav className="mode-nav" aria-label="Áreas de SalaGrid">
-            <button className={appMode === 'service' ? 'active' : ''} onClick={() => setAppMode('service')}><UtensilsCrossed size={14} /> Sala</button>
+            {canServe && <button className={appMode === 'service' ? 'active' : ''} onClick={() => setAppMode('service')}><UtensilsCrossed size={14} /> Sala</button>}
             <button className={appMode === 'kitchen' ? 'active' : ''} onClick={() => setAppMode('kitchen')}><ChefHat size={14} /> Cocina</button>
-            <button className={appMode === 'reservations' ? 'active' : ''} onClick={() => setAppMode('reservations')}><CalendarDays size={14} /> Reservas</button>
-            <button className={`editor-nav ${appMode === 'editor' ? 'active' : ''}`} onClick={() => setAppMode('editor')}><LayoutDashboard size={14} /> Plano</button>
+            {canServe && <button className={appMode === 'reservations' ? 'active' : ''} onClick={() => setAppMode('reservations')}><CalendarDays size={14} /> Reservas</button>}
+            {canManage && <button className={`editor-nav ${appMode === 'editor' ? 'active' : ''}`} onClick={() => setAppMode('editor')}><LayoutDashboard size={14} /> Plano</button>}
           </nav>
+          <div className={`sync-state ${syncStatus}`} title={`${presence.length} usuarios conectados`}>{syncStatus === 'synced' || syncStatus === 'saving' ? <Wifi size={14} /> : <WifiOff size={14} />}<span><strong>{syncStatus === 'saving' ? 'Guardando…' : syncStatus === 'synced' ? 'Sincronizado' : syncStatus === 'connecting' ? 'Conectando…' : 'Sin conexión'}</strong><small>{presence.length} en línea</small></span></div>
+          {canManage && <button className="audit-trigger" onClick={() => setAuditOpen(true)}><Activity size={14} /> Actividad</button>}
+          <div className="user-session"><span>{user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><div><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div><button aria-label="Cerrar sesión" onClick={logout}><LogOut size={15} /></button></div>
         </div>
       </header>
 
@@ -131,6 +152,7 @@ function App() {
           <div className="inspector-content">{selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}</div>
         </aside>
       </main>}
+      {auditOpen && <AuditPanel onClose={() => setAuditOpen(false)} />}
     </div>
   )
 }
