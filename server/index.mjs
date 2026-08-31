@@ -9,7 +9,7 @@ import { Server } from 'socket.io'
 const { Pool } = pg
 const port = Number(process.env.PORT ?? 3001)
 const jwtSecret = process.env.JWT_SECRET ?? 'marchando-local-development-secret'
-const databaseUrl = process.env.DATABASE_URL ?? 'postgres://salagrid:salagrid@127.0.0.1:5432/salagrid'
+const databaseUrl = process.env.DATABASE_URL ?? 'postgres://marchando:marchando@127.0.0.1:5432/marchando'
 const pool = new Pool({ connectionString: databaseUrl })
 const app = express()
 const server = http.createServer(app)
