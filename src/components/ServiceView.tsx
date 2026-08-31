@@ -1388,7 +1388,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                           </button>
                         </div>
                         <p>
-                          Se cobra una parte ahora. Tras cada pago, VenueGrid
+                          Se cobra una parte ahora. Tras cada pago, Marchando
                           recalcula las partes restantes manteniendo el reparto
                           equitativo.
                         </p>
@@ -1647,8 +1647,8 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             </div>
             <article className="printable-receipt">
               <header>
-                <span>VG</span>
-                <h1>VenueGrid</h1>
+                <span>M</span>
+                <h1>Marchando</h1>
                 <p>La Esquina · Madrid</p>
                 <small>Ticket de cuenta · {selectedTable.name}</small>
               </header>
@@ -1772,7 +1772,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
               )}
               <footer>
                 <strong>Gracias por su visita</strong>
-                <span>Documento demostrativo · VenueGrid</span>
+                <span>Documento demostrativo · Marchando</span>
                 <i />
               </footer>
             </article>

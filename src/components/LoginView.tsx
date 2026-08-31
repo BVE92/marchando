@@ -45,11 +45,10 @@ export function LoginView() {
         <div className="login-brand-mark">
           <Sparkles size={30} />
         </div>
-        <small>HOSPITALITY OPERATING SYSTEM</small>
-        <h1>VenueGrid</h1>
+        <small>RESTAURANT OPERATING SYSTEM</small>
+        <h1>Marchando</h1>
         <p>
-          El espacio, el servicio y la cocina trabajando sobre una misma
-          realidad.
+          Sala, cocina y gestión avanzando al mismo ritmo.
         </p>
         <div className="login-feature-grid">
           <div>

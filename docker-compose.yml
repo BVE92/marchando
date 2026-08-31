@@ -1,14 +1,14 @@
 services:
   db:
     image: postgres:17-alpine
-    container_name: salagrid-db
+    container_name: marchando-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: salagrid
       POSTGRES_USER: salagrid
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-salagrid-local-db}
     volumes:
-      - salagrid-db-data:/var/lib/postgresql/data
+      - marchando-db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U salagrid -d salagrid"]
       interval: 5s
@@ -19,16 +19,16 @@ services:
     build:
       context: .
       target: api
-    image: salagrid-api:latest
-    container_name: salagrid-api
+    image: marchando-api:latest
+    container_name: marchando-api
     restart: unless-stopped
     environment:
       PORT: 3001
       DATABASE_URL: postgres://salagrid:${POSTGRES_PASSWORD:-salagrid-local-db}@db:5432/salagrid
-      JWT_SECRET: ${JWT_SECRET:-salagrid-change-this-secret}
-      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-SalaGrid2026!}
-      WAITER_PASSWORD: ${WAITER_PASSWORD:-SalaGrid2026!}
-      KITCHEN_PASSWORD: ${KITCHEN_PASSWORD:-SalaGrid2026!}
+      JWT_SECRET: ${JWT_SECRET:-marchando-change-this-secret}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-Marchando2026!}
+      WAITER_PASSWORD: ${WAITER_PASSWORD:-Marchando2026!}
+      KITCHEN_PASSWORD: ${KITCHEN_PASSWORD:-Marchando2026!}
     depends_on:
       db:
         condition: service_healthy
@@ -37,8 +37,8 @@ services:
     build:
       context: .
       target: web
-    image: salagrid:latest
-    container_name: salagrid-web
+    image: marchando:latest
+    container_name: marchando-web
     restart: unless-stopped
     depends_on:
       api:
@@ -47,4 +47,5 @@ services:
       - "8083:80"
 
 volumes:
-  salagrid-db-data:
+  marchando-db-data:
+    name: salagrid_salagrid-db-data

@@ -57,6 +57,6 @@ export const useAuthStore = create<AuthState>()(
       },
       logout: () => set({ token: null, user: null, error: null }),
     }),
-    { name: 'salagrid-auth-v1', partialize: ({ token, user }) => ({ token, user }) },
+    { name: 'marchando-auth-v1', partialize: ({ token, user }) => ({ token, user }) },
   ),
 )

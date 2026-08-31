@@ -298,7 +298,7 @@ export const useServiceStore = create<ServiceState>()(
       assignReservation: (reservationId, tableId) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, tableId } : reservation) }),
       setReservationStatus: (reservationId, status) => set({ reservations: get().reservations.map((reservation) => reservation.id === reservationId ? { ...reservation, status } : reservation) }),
     }),
-    { name: 'salagrid-service-v8', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
+    { name: 'marchando-service-v8', partialize: ({ products, orders, kitchenTickets, reservations }) => ({ products, orders, kitchenTickets, reservations }) },
   ),
 )
 

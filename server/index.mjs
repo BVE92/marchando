@@ -8,7 +8,7 @@ import { Server } from 'socket.io'
 
 const { Pool } = pg
 const port = Number(process.env.PORT ?? 3001)
-const jwtSecret = process.env.JWT_SECRET ?? 'salagrid-local-development-secret'
+const jwtSecret = process.env.JWT_SECRET ?? 'marchando-local-development-secret'
 const databaseUrl = process.env.DATABASE_URL ?? 'postgres://salagrid:salagrid@127.0.0.1:5432/salagrid'
 const pool = new Pool({ connectionString: databaseUrl })
 const app = express()
@@ -19,9 +19,9 @@ app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '4mb' }))
 
 const demoUsers = [
-  { name: 'Elena Martín', email: 'gerencia@salagrid.dev', password: process.env.MANAGER_PASSWORD ?? 'SalaGrid2026!', role: 'manager' },
-  { name: 'Álvaro Ruiz', email: 'sala@salagrid.dev', password: process.env.WAITER_PASSWORD ?? 'SalaGrid2026!', role: 'waiter' },
-  { name: 'Lucía Torres', email: 'cocina@salagrid.dev', password: process.env.KITCHEN_PASSWORD ?? 'SalaGrid2026!', role: 'kitchen' },
+  { name: 'Elena Martín', email: 'gerencia@marchando.demo', password: process.env.MANAGER_PASSWORD ?? 'Marchando2026!', role: 'manager' },
+  { name: 'Álvaro Ruiz', email: 'sala@marchando.demo', password: process.env.WAITER_PASSWORD ?? 'Marchando2026!', role: 'waiter' },
+  { name: 'Lucía Torres', email: 'cocina@marchando.demo', password: process.env.KITCHEN_PASSWORD ?? 'Marchando2026!', role: 'kitchen' },
 ]
 
 async function initialiseDatabase() {
@@ -53,6 +53,7 @@ async function initialiseDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `)
+  await pool.query("UPDATE users SET email = CASE role WHEN 'manager' THEN 'gerencia@marchando.demo' WHEN 'waiter' THEN 'sala@marchando.demo' WHEN 'kitchen' THEN 'cocina@marchando.demo' END WHERE email LIKE '%@salagrid.dev'")
   for (const user of demoUsers) {
     const passwordHash = await bcrypt.hash(user.password, 11)
     await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4)
@@ -170,7 +171,7 @@ io.on('connection', (socket) => {
 })
 
 initialiseDatabase()
-  .then(() => server.listen(port, '0.0.0.0', () => console.log(`VenueGrid API listening on ${port}`)))
+  .then(() => server.listen(port, '0.0.0.0', () => console.log(`Marchando API listening on ${port}`)))
   .catch((error) => { console.error('Database initialisation failed', error); process.exit(1) })
 
 async function shutdown() {

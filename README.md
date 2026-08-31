@@ -1,4 +1,4 @@
-# VenueGrid
+# Marchando
 
 Sistema operativo visual para bares y restaurantes. Combina plano real del local, servicio de mesas, comandas, cocina, reservas, cobros e inventario en una interfaz compartida.
 
