@@ -64,6 +64,12 @@ function tokenFor(user) {
   return jwt.sign({ sub: user.id, name: user.name, email: user.email, role: user.role }, jwtSecret, { expiresIn: '12h' })
 }
 
+async function issueSession(user, action) {
+  const publicUser = { id: user.id, name: user.name, email: user.email, role: user.role }
+  await pool.query('INSERT INTO audit_log (venue_id,user_id,user_name,user_role,action) VALUES ($1,$2,$3,$4,$5)', ['la-esquina', user.id, user.name, user.role, action])
+  return { token: tokenFor(publicUser), user: publicUser }
+}
+
 function readToken(value = '') {
   return jwt.verify(value.replace(/^Bearer\s+/i, ''), jwtSecret)
 }
@@ -92,9 +98,16 @@ app.post('/api/auth/login', async (req, res) => {
   const result = await pool.query('SELECT id,name,email,password_hash,role FROM users WHERE email=$1 AND active=TRUE', [email])
   const user = result.rows[0]
   if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'Correo o contraseña incorrectos' })
-  const publicUser = { id: user.id, name: user.name, email: user.email, role: user.role }
-  await pool.query('INSERT INTO audit_log (venue_id,user_id,user_name,user_role,action) VALUES ($1,$2,$3,$4,$5)', ['la-esquina', user.id, user.name, user.role, 'Inicio de sesión'])
-  res.json({ token: tokenFor(publicUser), user: publicUser })
+  res.json(await issueSession(user, 'Inicio de sesión privado'))
+})
+
+app.post('/api/auth/demo', async (req, res) => {
+  const role = String(req.body?.role ?? '')
+  if (!['manager', 'waiter', 'kitchen'].includes(role)) return res.status(400).json({ error: 'Perfil de demostración no válido' })
+  const result = await pool.query('SELECT id,name,email,role FROM users WHERE role=$1 AND active=TRUE ORDER BY created_at LIMIT 1', [role])
+  const user = result.rows[0]
+  if (!user) return res.status(404).json({ error: 'Perfil de demostración no disponible' })
+  res.json(await issueSession(user, 'Acceso a demo pública'))
 })
 
 app.get('/api/me', authenticate, (req, res) => res.json({ user: req.user }))
@@ -157,7 +170,7 @@ io.on('connection', (socket) => {
 })
 
 initialiseDatabase()
-  .then(() => server.listen(port, '0.0.0.0', () => console.log(`SalaGrid API listening on ${port}`)))
+  .then(() => server.listen(port, '0.0.0.0', () => console.log(`VenueGrid API listening on ${port}`)))
   .catch((error) => { console.error('Database initialisation failed', error); process.exit(1) })
 
 async function shutdown() {

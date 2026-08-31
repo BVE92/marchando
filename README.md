@@ -1,4 +1,4 @@
-# SalaGrid
+# VenueGrid
 
 Sistema operativo visual para bares y restaurantes. Combina plano real del local, servicio de mesas, comandas, cocina, reservas, cobros e inventario en una interfaz compartida.
 
@@ -51,7 +51,7 @@ pnpm install
 docker compose up -d --build
 ```
 
-La aplicación queda disponible en `http://localhost:8083`. Los perfiles de demostración se muestran en la pantalla de acceso y toman sus contraseñas de las variables definidas en `.env`.
+La aplicación queda disponible en `http://localhost:8083`. La demo pública permite acceder con un clic como Gerencia, Sala o Cocina; el endpoint privado con contraseña se conserva para entornos que lo necesiten y toma sus credenciales de las variables definidas en `.env`.
 
 Desarrollo del frontend y la API por separado:
 

@@ -57,7 +57,7 @@ function WorkspaceApp({ user }: { user: SessionUser }) {
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark"><LayoutDashboard size={19} /></div>
-          <div className="brand-copy"><span className="brand-overline">HOSPITALITY FLOOR STUDIO</span><strong>SalaGrid</strong><span>Editor profesional de espacios</span></div>
+          <div className="brand-copy"><span className="brand-overline">HOSPITALITY OPERATING SYSTEM</span><strong>VenueGrid</strong><span>Operaciones y espacios conectados</span></div>
         </div>
         <div className="venue-switcher">
           <span className="venue-icon"><Building2 size={18} /></span>
@@ -65,7 +65,7 @@ function WorkspaceApp({ user }: { user: SessionUser }) {
           <ChevronDown size={16} />
         </div>
         <div className="topbar-actions">
-          <nav className="mode-nav" aria-label="Áreas de SalaGrid">
+          <nav className="mode-nav" aria-label="Áreas de VenueGrid">
             {canServe && <button className={appMode === 'service' ? 'active' : ''} onClick={() => setAppMode('service')}><UtensilsCrossed size={14} /> Sala</button>}
             <button className={appMode === 'kitchen' ? 'active' : ''} onClick={() => setAppMode('kitchen')}><ChefHat size={14} /> Cocina</button>
             {canServe && <button className={appMode === 'reservations' ? 'active' : ''} onClick={() => setAppMode('reservations')}><CalendarDays size={14} /> Reservas</button>}
