@@ -53,7 +53,6 @@ async function initialiseDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `)
-  await pool.query("UPDATE users SET email = CASE role WHEN 'manager' THEN 'gerencia@marchando.demo' WHEN 'waiter' THEN 'sala@marchando.demo' WHEN 'kitchen' THEN 'cocina@marchando.demo' END WHERE email LIKE '%@salagrid.dev'")
   for (const user of demoUsers) {
     const passwordHash = await bcrypt.hash(user.password, 11)
     await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4)
