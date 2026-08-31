@@ -56,7 +56,7 @@ async function initialiseDatabase() {
   for (const user of demoUsers) {
     const passwordHash = await bcrypt.hash(user.password, 11)
     await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4)
-      ON CONFLICT (email) DO UPDATE SET name=EXCLUDED.name, role=EXCLUDED.role, active=TRUE`, [user.name, user.email, passwordHash, user.role])
+      ON CONFLICT (email) DO UPDATE SET name=EXCLUDED.name, password_hash=EXCLUDED.password_hash, role=EXCLUDED.role, active=TRUE`, [user.name, user.email, passwordHash, user.role])
   }
 }
 
