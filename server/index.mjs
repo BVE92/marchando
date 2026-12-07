@@ -11,6 +11,11 @@ const port = Number(process.env.PORT ?? 3001)
 const jwtSecret = process.env.JWT_SECRET ?? 'marchando-local-development-secret'
 const databaseUrl = process.env.DATABASE_URL ?? 'postgres://marchando:marchando@127.0.0.1:5432/marchando'
 const pool = new Pool({ connectionString: databaseUrl })
+// Idle clients can be dropped by Postgres (restart, admin termination). Without this
+// listener the pool's 'error' event is unhandled and takes the whole API down; with it
+// the broken client is discarded and the pool opens a new connection on next use.
+// Log only code and message: the error object carries connection parameters.
+pool.on('error', (error) => console.error(`Idle database client error: ${error.code ?? 'unknown'} ${error.message}`))
 const app = express()
 const server = http.createServer(app)
 const io = new Server(server, { cors: { origin: true, credentials: true } })
