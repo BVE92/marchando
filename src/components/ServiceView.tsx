@@ -4,28 +4,17 @@ import {
   ArrowRightLeft,
   Banknote,
   Ban,
-  BellRing,
   Check,
-  ChefHat,
-  ChevronRight,
-  CircleDollarSign,
-  Clock3,
-  Coffee,
   CreditCard,
   Gift,
   Merge,
   Minus,
   MoveRight,
-  Package,
   Plus,
   Printer,
-  ReceiptText,
   Search,
   Settings2,
-  ShoppingBag,
-  Sparkles,
   Users,
-  UtensilsCrossed,
   WalletCards,
   X,
 } from "lucide-react";
@@ -49,27 +38,29 @@ import type {
 } from "../types/service";
 import "./ServiceView.css";
 
+const statusLabels: Record<FloorTable["status"], string> = {
+  free: "Libre",
+  occupied: "Ocupada",
+  reserved: "Reservada",
+};
+
 const money = new Intl.NumberFormat("es-ES", {
   style: "currency",
   currency: "EUR",
 });
-const categoryIcons: Record<ProductCategory, string> = {
-  drinks: "BEB",
-  starters: "ENT",
-  mains: "COM",
-  menus: "MEN",
-  desserts: "POS",
-};
 
 function elapsedLabel(iso: string) {
   const minutes = Math.max(
     0,
     Math.floor((Date.now() - new Date(iso).getTime()) / 60_000),
   );
-  return minutes < 60
-    ? `${minutes} min`
-    : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 12 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `desde ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(new Date(iso))}`;
 }
+
+const tableNumber = (name: string) =>
+  name.replace(/\D/g, "").slice(-2) || name.slice(0, 3);
 
 function activeOrderFor(tableId: string, orders: TableOrder[]) {
   return [...orders]
@@ -81,6 +72,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
   const products = useServiceStore((state) => state.products);
   const orders = useServiceStore((state) => state.orders);
   const kitchenTickets = useServiceStore((state) => state.kitchenTickets);
+  const reservations = useServiceStore((state) => state.reservations);
   const addProduct = useServiceStore((state) => state.addProduct);
   const updateLine = useServiceStore((state) => state.updateLine);
   const toggleLineModifier = useServiceStore(
@@ -168,29 +160,6 @@ export function ServiceView({ space }: { space: FloorSpace }) {
     ? kitchenTickets.filter((ticket) => ticket.orderId === order.id)
     : [];
   const openOrders = orders.filter((item) => item.status !== "closed");
-  const todayStart = new Date().setHours(0, 0, 0, 0);
-  const dailySales = orders.reduce(
-    (sum, item) =>
-      sum +
-      item.payments
-        .filter(
-          (payment) => new Date(payment.createdAt).getTime() >= todayStart,
-        )
-        .reduce((paidTotal, payment) => paidTotal + payment.amount, 0),
-    0,
-  );
-  const closedToday = orders.filter(
-    (item) =>
-      !item.mergedIntoOrderId &&
-      item.closedAt &&
-      new Date(item.closedAt).getTime() >= todayStart,
-  ).length;
-  const lowStock = products.filter(
-    (product) => product.stock <= product.minimumStock,
-  ).length;
-  const kitchenOrders = kitchenTickets.filter((ticket) =>
-    ["sent", "preparing", "ready"].includes(ticket.status),
-  ).length;
   const selectedItemsTotal = order
     ? Object.entries(selectedPaymentItems).reduce(
         (total, [lineId, quantity]) => {
@@ -202,8 +171,22 @@ export function ServiceView({ space }: { space: FloorSpace }) {
       (1 - order.discount / 100)
     : 0;
 
-  const visibleTables = space.tables.filter(
-    (table) => tableFilter === "all" || table.status === tableFilter,
+  const liveTables = space.tables.map((table) => {
+    const tableOrder = activeOrderFor(table.id, orders);
+    const status: FloorTable["status"] = tableOrder
+      ? "occupied"
+      : table.status === "occupied"
+        ? "free"
+        : table.status;
+    return { table, status, order: tableOrder };
+  });
+  const visibleTables = liveTables.filter(
+    ({ status }) => tableFilter === "all" || status === tableFilter,
+  );
+  const busyTables = liveTables.filter(({ order }) => order).length;
+  const busyCovers = liveTables.reduce(
+    (sum, { order }) => sum + (order?.covers ?? 0),
+    0,
   );
   const visibleProducts = useMemo(
     () =>
@@ -368,62 +351,23 @@ export function ServiceView({ space }: { space: FloorSpace }) {
 
   return (
     <main className="service-shell">
-      <section className="service-command">
-        <div className="service-title">
-          <span>
-            <Sparkles size={15} />
-          </span>
-          <div>
-            <small>SERVICIO EN DIRECTO</small>
-            <strong>{space.name}</strong>
-          </div>
-        </div>
-        <Kpi
-          icon={<UtensilsCrossed size={18} />}
-          label="Mesas abiertas"
-          value={`${openOrders.length}/${space.tables.length}`}
-          detail={`${space.tables.reduce((sum, table) => sum + (table.status === "occupied" ? table.seats : 0), 0)} comensales`}
-        />
-        <Kpi
-          icon={<ChefHat size={18} />}
-          label="En cocina"
-          value={String(kitchenOrders)}
-          detail={kitchenOrders ? "Comandas en marcha" : "Cocina al día"}
-          alert={kitchenOrders > 0}
-        />
-        <Kpi
-          icon={<CircleDollarSign size={18} />}
-          label="Venta del turno"
-          value={money.format(dailySales)}
-          detail={`${closedToday} cuentas cerradas`}
-        />
-        <Kpi
-          icon={<Package size={18} />}
-          label="Stock crítico"
-          value={String(lowStock)}
-          detail="Productos a revisar"
-          alert={lowStock > 0}
-        />
-      </section>
-
       <div className="service-layout">
         <aside className="table-rail">
-          <div className="rail-heading">
+          <header className="rail-head">
             <div>
-              <small>MAPA DE MESAS</small>
-              <strong>Estado del salón</strong>
+              <h2>Mesas</h2>
+              <p>
+                {busyTables} de {space.tables.length} ocupadas · {busyCovers} pax
+              </p>
             </div>
-            <span className="live-chip">
-              <i /> EN VIVO
-            </span>
-          </div>
-          <div className="table-filters">
+          </header>
+          <div className="seg rail-filter">
             {(
               [
                 ["all", "Todas"],
                 ["free", "Libres"],
                 ["occupied", "Ocupadas"],
-                ["reserved", "Reservadas"],
+                ["reserved", "Reserv."],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -435,107 +379,48 @@ export function ServiceView({ space }: { space: FloorSpace }) {
               </button>
             ))}
           </div>
-          <div className="service-map-wrap">
-            <div className="service-map-label">
-              <span>PLANO INTERACTIVO</span>
-              <small>Pulsa una mesa para abrir su cuenta</small>
-            </div>
-            <div className={`service-mini-map ${space.outlineMode}`}>
-              <span className="mini-map-bar">BARRA</span>
-              {space.tables.map((table) => {
-                const liveOrder = activeOrderFor(table.id, orders);
-                const liveStatus = liveOrder ? "occupied" : table.status;
-                return (
-                  <button
-                    aria-label={`Abrir ${table.name}`}
-                    className={`mini-table ${table.shape} ${liveStatus} ${selectedTable?.id === table.id ? "selected" : ""}`}
-                    key={table.id}
-                    onClick={() => {
-                      setSelectedTableId(table.id);
-                      setCatalogMode("menu");
-                      setCategory("all");
-                      setPaymentOpen(false);
-                    }}
-                    style={{
-                      left: `${Math.min(94, Math.max(6, ((table.x + table.width / 2) / space.roomWidth) * 100))}%`,
-                      top: `${Math.min(91, Math.max(9, ((table.y + table.height / 2) / space.roomHeight) * 100))}%`,
-                      width: `${Math.max(14, (table.width / space.roomWidth) * 100)}%`,
-                      aspectRatio: `${table.width} / ${table.height}`,
-                      transform: `translate(-50%, -50%) rotate(${table.rotation}deg)`,
-                    }}
-                  >
-                    <strong>
-                      {table.name.replace(/\D/g, "").slice(-2) ||
-                        table.name.slice(0, 2)}
-                    </strong>
-                    {liveOrder && (
-                      <small>
-                        {money.format(orderGross(liveOrder, products))}
-                      </small>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="table-list">
-            {visibleTables.map((table) => {
-              const tableOrder = activeOrderFor(table.id, orders);
-              const tableTotal = tableOrder
-                ? orderGross(tableOrder, products)
-                : 0;
+          <div className="table-grid">
+            {visibleTables.map(({ table, status, order: tableOrder }) => {
+              const ready = tableOrder
+                ? kitchenTickets.some(
+                    (ticket) =>
+                      ticket.orderId === tableOrder.id &&
+                      ticket.status === "ready",
+                  )
+                : false;
+              const booking = reservations.find(
+                (item) => item.tableId === table.id && item.status === "booked",
+              );
               return (
                 <button
-                  className={`service-table-card ${selectedTable?.id === table.id ? "selected" : ""}`}
+                  className={`table-tile ${status} ${selectedTable?.id === table.id ? "selected" : ""}`}
                   key={table.id}
+                  aria-label={`${table.name}, ${statusLabels[status]}`}
                   onClick={() => {
                     setSelectedTableId(table.id);
                     setPaymentOpen(false);
                   }}
                 >
-                  <span className={`table-avatar ${table.status}`}>
-                    <strong>
-                      {table.name.replace(/\D/g, "").slice(-2) ||
-                        table.name.slice(0, 2)}
-                    </strong>
-                    <small>{table.seats}p</small>
+                  <span className="tile-number">{tableNumber(table.name)}</span>
+                  <span className="tile-seats">{tableOrder?.covers ?? table.seats} pax</span>
+                  <span className="tile-info">
+                    {tableOrder
+                      ? elapsedLabel(tableOrder.openedAt)
+                      : booking
+                        ? `Reserva ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(booking.time))}`
+                        : statusLabels[status]}
                   </span>
-                  <span className="table-card-copy">
-                    <strong>{table.name}</strong>
-                    <small className={`table-status ${table.status}`}>
-                      {table.status === "free"
-                        ? "Libre"
-                        : table.status === "reserved"
-                          ? "Reservada"
-                          : tableOrder
-                            ? elapsedLabel(tableOrder.openedAt)
-                            : "Ocupada"}
-                    </small>
-                  </span>
-                  <span className="table-card-total">
-                    {tableOrder ? (
-                      money.format(tableTotal)
-                    ) : (
-                      <ChevronRight size={15} />
-                    )}
-                  </span>
+                  {tableOrder && (
+                    <span className="tile-total">
+                      {money.format(
+                        Math.max(0, orderGross(tableOrder, products) - paidAmount(tableOrder)),
+                      )}
+                    </span>
+                  )}
+                  {ready && <span className="tile-flag">Pase</span>}
                 </button>
               );
             })}
-          </div>
-          <div className="kitchen-summary">
-            <span>
-              <ChefHat size={18} />
-            </span>
-            <div>
-              <strong>Cocina conectada</strong>
-              <small>
-                {kitchenOrders
-                  ? `${kitchenOrders} comandas preparando`
-                  : "Sin esperas pendientes"}
-              </small>
-            </div>
-            <BellRing size={15} />
           </div>
         </aside>
 
@@ -544,23 +429,11 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             <>
               <header className="ticket-heading">
                 <div className="ticket-table">
-                  <span className={`ticket-table-icon ${selectedTable.status}`}>
-                    <UtensilsCrossed size={19} />
-                  </span>
-                  <div>
-                    <small>CUENTA ACTIVA</small>
-                    <h1>{selectedTable.name}</h1>
-                    <p>
-                      <Users size={13} /> {order?.covers ?? selectedTable.seats}{" "}
-                      comensales{" "}
-                      {order && (
-                        <>
-                          <i /> <Clock3 size={13} />{" "}
-                          {elapsedLabel(order.openedAt)}
-                        </>
-                      )}
-                    </p>
-                  </div>
+                  <h1>{selectedTable.name}</h1>
+                  <p>
+                    {order?.covers ?? selectedTable.seats} pax
+                    {order && <> · abierta {elapsedLabel(order.openedAt)}</>}
+                  </p>
                 </div>
                 <div className="ticket-heading-actions">
                   {order && (
@@ -602,7 +475,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                         title="Vista previa del ticket"
                         onClick={() => setReceiptOpen(true)}
                       >
-                        <Printer size={14} />
+                        <Printer size={14} /> Ticket
                       </button>
                     </div>
                   )}
@@ -807,22 +680,11 @@ export function ServiceView({ space }: { space: FloorSpace }) {
               <div className="ticket-body">
                 {!order?.lines.length ? (
                   <div className="empty-ticket">
-                    <span>
-                      <ReceiptText size={31} />
-                    </span>
-                    <h2>La cuenta está vacía</h2>
-                    <p>
-                      Selecciona artículos de la carta para abrir la mesa y
-                      empezar la comanda.
-                    </p>
+                    <h2>Mesa sin pedir</h2>
+                    <p>Toca un producto de la carta para abrir la cuenta.</p>
                   </div>
                 ) : (
                   <>
-                    <div className="ticket-columns">
-                      <span>ARTÍCULO</span>
-                      <span>CANT.</span>
-                      <span>PRECIO</span>
-                    </div>
                     <div className="ticket-lines">
                       {order.lines.map((line) => {
                         const product = products.find(
@@ -859,15 +721,10 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                           <div className="ticket-line-wrap" key={line.id}>
                             <div className="ticket-line">
                               <span
-                                className="line-accent"
-                                style={{ background: product.accent }}
+                                className={`line-accent cat-${product.category}`}
                               />
                               <div className="line-product">
                                 <strong>{product.name}</strong>
-                                <small>
-                                  {categoryLabels[product.category]} · IVA{" "}
-                                  {product.taxRate}%
-                                </small>
                                 {line.modifiers.length > 0 && (
                                   <span className="line-modifiers">
                                     {line.modifiers
@@ -878,14 +735,13 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                                 <span className="line-state-row">
                                   {pending > 0 ? (
                                     <span className="line-pending">
-                                      {pending} pendiente
-                                      {pending === 1 ? "" : "s"} de enviar
+                                      {pending} sin enviar
                                     </span>
                                   ) : (
                                     <span className="line-sent">
                                       {line.fulfilledQuantity
-                                        ? "Trasladado · ya servido"
-                                        : `Enviado en ${orderTickets.filter((ticket) => ticket.lines.some((item) => item.id === line.id)).length} comanda(s)`}
+                                        ? "Ya servido"
+                                        : "Enviado"}
                                     </span>
                                   )}
                                   {voided > 0 && (
@@ -974,7 +830,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                               <div className="line-config-panel">
                                 {!!product.modifiers?.length && (
                                   <div className="line-config-section">
-                                    <span>MODIFICADORES Y EXTRAS</span>
+                                    <span>Extras</span>
                                     <div className="modifier-chips">
                                       {product.modifiers.map((modifier) => (
                                         <button
@@ -1012,7 +868,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                                   </div>
                                 )}
                                 <label className="line-note-field">
-                                  <span>NOTA DE ESTE ARTÍCULO</span>
+                                  <span>Nota</span>
                                   <input
                                     value={line.note ?? ""}
                                     placeholder="Ej. sin cebolla, servir primero…"
@@ -1029,7 +885,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                                   className="line-config-done"
                                   onClick={() => setEditingLineId(null)}
                                 >
-                                  <Check size={14} /> Aplicar configuración
+                                  <Check size={14} /> Hecho
                                 </button>
                               </div>
                             )}
@@ -1142,13 +998,13 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 )}
               </div>
 
-              {order && (
+              {order && !paymentOpen && (
                 <div className="ticket-notes">
                   <label>
-                    <span>NOTA PARA COCINA</span>
+                    <span>Nota para cocina</span>
                     <textarea
                       value={order.notes}
-                      placeholder="Alergias, punto de cocción, orden de salida…"
+                      placeholder="Alergias, punto de la carne, orden de salida…"
                       onChange={(event) =>
                         setOrderNotes(order.id, event.target.value)
                       }
@@ -1205,10 +1061,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 {paymentOpen && order ? (
                   <div className="payment-box">
                     <div className="payment-heading">
-                      <div>
-                        <small>COBRO DE MESA</small>
-                        <strong>Registrar pago</strong>
-                      </div>
+                      <strong>Cobrar {selectedTable.name}</strong>
                       <button onClick={() => setPaymentOpen(false)}>
                         Cerrar
                       </button>
@@ -1387,11 +1240,6 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                             <Plus size={14} />
                           </button>
                         </div>
-                        <p>
-                          Se cobra una parte ahora. Tras cada pago, Marchando
-                          recalcula las partes restantes manteniendo el reparto
-                          equitativo.
-                        </p>
                         <div className="equal-share">
                           <span>Importe de esta parte</span>
                           <strong>
@@ -1461,12 +1309,11 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                       disabled={!order || pendingItems === 0}
                       onClick={() => order && sendOrderToKitchen(order.id)}
                     >
-                      <ChefHat size={17} />{" "}
                       {pendingItems
-                        ? `Enviar nueva comanda · ${pendingItems}`
+                        ? `Marchar ${pendingItems} ${pendingItems === 1 ? "artículo" : "artículos"}`
                         : orderTickets.length
-                          ? "Todo enviado a cocina"
-                          : "Añade artículos"}
+                          ? "Todo marchado"
+                          : "Nada que enviar"}
                     </button>
                     <button
                       className="charge-order"
@@ -1479,8 +1326,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                         setPaymentOpen(true);
                       }}
                     >
-                      <CreditCard size={17} /> Cobrar{" "}
-                      <strong>{money.format(remaining)}</strong>
+                      Cobrar <strong>{money.format(remaining)}</strong>
                     </button>
                   </div>
                 )}
@@ -1495,39 +1341,30 @@ export function ServiceView({ space }: { space: FloorSpace }) {
 
         <aside className="catalog-panel">
           <div className="catalog-heading">
-            <div>
-              <small>
-                {catalogMode === "menu" && selectedTable
-                  ? `AÑADIENDO A ${selectedTable.name.toUpperCase()}`
-                  : "OPERACIONES"}
-              </small>
-              <strong>
-                {catalogMode === "menu" ? "Menú de mesa" : "Inventario"}
-              </strong>
-            </div>
-            <div className="catalog-tabs">
+            <div className="seg">
               <button
                 className={catalogMode === "menu" ? "active" : ""}
                 onClick={() => setCatalogMode("menu")}
               >
-                <ShoppingBag size={14} /> Carta
+                Carta
               </button>
               <button
                 className={catalogMode === "stock" ? "active" : ""}
                 onClick={() => setCatalogMode("stock")}
               >
-                <Package size={14} /> Stock
+                Stock
               </button>
             </div>
+            <label className="catalog-search">
+              <Search size={16} />
+              <input
+                value={query}
+                placeholder="Buscar"
+                aria-label="Buscar producto"
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
           </div>
-          <label className="catalog-search">
-            <Search size={16} />
-            <input
-              value={query}
-              placeholder="Buscar artículo…"
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
           <div className="category-strip">
             <button
               className={category === "all" ? "active" : ""}
@@ -1537,7 +1374,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             </button>
             {(Object.keys(categoryLabels) as ProductCategory[]).map((id) => (
               <button
-                className={category === id ? "active" : ""}
+                className={`cat-${id} ${category === id ? "active" : ""}`}
                 key={id}
                 onClick={() => setCategory(id)}
               >
@@ -1549,53 +1386,31 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             {visibleProducts.map((product) =>
               catalogMode === "menu" ? (
                 <button
-                  className="product-card"
+                  className={`product-card cat-${product.category}`}
                   disabled={
                     !product.available || product.stock <= 0 || !selectedTable
                   }
                   key={product.id}
                   onClick={() => handleAddProduct(product.id)}
                 >
-                  <span
-                    className="product-code"
-                    style={
-                      {
-                        "--product-accent": product.accent,
-                      } as React.CSSProperties
-                    }
-                  >
-                    {categoryIcons[product.category]}
-                  </span>
-                  <span className="product-copy">
-                    <strong>{product.name}</strong>
-                    <small>
-                      {product.stock <= product.minimumStock
-                        ? `Stock bajo · ${product.stock}`
-                        : `${product.stock} disponibles`}
-                      {product.allergens?.length
-                        ? ` · ${product.allergens.length} alérg.`
-                        : ""}
-                    </small>
-                  </span>
+                  <strong>{product.name}</strong>
                   <span className="product-price">
                     {money.format(product.price)}
                   </span>
-                  <Plus className="product-add" size={15} />
+                  {product.stock <= product.minimumStock && (
+                    <span className="product-low">Quedan {product.stock}</span>
+                  )}
                 </button>
               ) : (
                 <div
                   className={`stock-card ${product.stock <= product.minimumStock ? "low" : ""}`}
                   key={product.id}
                 >
-                  <span
-                    className="stock-dot"
-                    style={{ background: product.accent }}
-                  />
                   <div>
                     <strong>{product.name}</strong>
                     <small>
-                      Mínimo {product.minimumStock} uds. ·{" "}
-                      {product.available ? "En carta" : "Oculto"}
+                      Mínimo {product.minimumStock} ·{" "}
+                      {product.available ? "en carta" : "fuera de carta"}
                     </small>
                   </div>
                   <div className="stock-control">
@@ -1609,7 +1424,7 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                   </div>
                   <button
                     className={`availability-toggle ${product.available ? "on" : ""}`}
-                    aria-label="Alternar disponibilidad"
+                    aria-label={`${product.available ? "Quitar de" : "Poner en"} carta: ${product.name}`}
                     onClick={() => toggleAvailability(product.id)}
                   >
                     <i />
@@ -1617,15 +1432,6 @@ export function ServiceView({ space }: { space: FloorSpace }) {
                 </div>
               ),
             )}
-          </div>
-          <div className="catalog-tip">
-            <Coffee size={18} />
-            <div>
-              <strong>Consejo operativo</strong>
-              <small>
-                El inventario se descuenta al cerrar por completo una mesa.
-              </small>
-            </div>
           </div>
         </aside>
       </div>
@@ -1647,10 +1453,9 @@ export function ServiceView({ space }: { space: FloorSpace }) {
             </div>
             <article className="printable-receipt">
               <header>
-                <span>M</span>
-                <h1>Marchando</h1>
-                <p>La Esquina · Madrid</p>
-                <small>Ticket de cuenta · {selectedTable.name}</small>
+                <h1>LA ESQUINA</h1>
+                <p>Madrid</p>
+                <small>{selectedTable.name}</small>
               </header>
               <div className="receipt-meta">
                 <span>Cuenta {order.id.slice(0, 8).toUpperCase()}</span>
@@ -1772,38 +1577,12 @@ export function ServiceView({ space }: { space: FloorSpace }) {
               )}
               <footer>
                 <strong>Gracias por su visita</strong>
-                <span>Documento demostrativo · Marchando</span>
-                <i />
+                <span>Ticket de demostración, no válido como factura</span>
               </footer>
             </article>
           </div>
         </div>
       )}
     </main>
-  );
-}
-
-function Kpi({
-  icon,
-  label,
-  value,
-  detail,
-  alert = false,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  detail: string;
-  alert?: boolean;
-}) {
-  return (
-    <div className={`service-kpi ${alert ? "alert" : ""}`}>
-      <span className="kpi-icon">{icon}</span>
-      <div>
-        <small>{label}</small>
-        <strong>{value}</strong>
-        <span>{detail}</span>
-      </div>
-    </div>
   );
 }

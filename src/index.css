@@ -1,12 +1,117 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
-
+/*
+  Marchando design tokens.
+  Colour carries meaning: green = free, ink = occupied, blue = reserved,
+  amber = ready at the pass, pimentón = brand and the one action that matters.
+*/
 :root {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  color: #20231f;
-  background: #f2f3ef;
+  --font-ui: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --bg: #ecebe6;
+  --surface: #ffffff;
+  --surface-2: #f6f5f1;
+  --surface-3: #eeece6;
+  --line: #dedbd3;
+  --line-strong: #c7c2b6;
+  --ink: #1a1917;
+  --ink-2: #45423c;
+  --muted: #77726a;
+  --faint: #a29d93;
+
+  --accent: #e0512a;
+  --accent-strong: #c03f1b;
+  --accent-soft: #fbe6de;
+
+  --free: #2d7a4c;
+  --free-soft: #e3f1e8;
+  --busy: #1a1917;
+  --reserved: #2c5aa8;
+  --reserved-soft: #e4ebf7;
+  --ready: #c98a00;
+  --ready-soft: #fcf0cc;
+  --danger: #bf3326;
+  --danger-soft: #f9e2df;
+
+  --r-sm: 4px;
+  --r: 6px;
+  --r-lg: 10px;
+  --shadow-pop: 0 1px 2px rgba(26, 25, 23, .06), 0 8px 24px rgba(26, 25, 23, .12);
+  --bar-h: 52px;
+
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
 }
 
+*, *::before, *::after { box-sizing: border-box; }
 html, body, #root { min-width: 320px; min-height: 100%; margin: 0; }
+h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+input, select, textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+}
+textarea { resize: vertical; min-height: 64px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+input:disabled, select:disabled { color: var(--muted); background: var(--surface-2); }
+
+/* Shared building blocks */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+  font-weight: 600; border-radius: var(--r);
+  border: 1px solid var(--line-strong); background: var(--surface);
+  transition: background .12s, border-color .12s, transform .06s;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink-2); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; }
+.btn-primary { color: #fff; background: var(--ink); border-color: var(--ink); }
+.btn-primary:hover:not(:disabled) { background: #000; }
+.btn-accent { color: #fff; background: var(--accent); border-color: var(--accent); }
+.btn-accent:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn-pay { color: #fff; background: var(--free); border-color: var(--free); }
+.btn-pay:hover:not(:disabled) { background: #22623c; }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
+.btn-block { width: 100%; }
+
+.label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+
+.seg {
+  display: inline-flex; padding: 3px; gap: 2px;
+  background: var(--surface-3); border-radius: var(--r);
+}
+.seg > button {
+  min-height: 34px; padding: 0 12px; border-radius: var(--r-sm);
+  font-size: 14px; font-weight: 600; color: var(--ink-2);
+}
+.seg > button.active { color: var(--ink); background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg > button:hover:not(.active) { color: var(--ink); }
+
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); }
+.stepper > button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--ink-2); }
+.stepper > button:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.stepper > button:disabled { opacity: .35; }
+.stepper > strong { min-width: 30px; text-align: center; font-family: var(--font-display); font-size: 19px; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

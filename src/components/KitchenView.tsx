@@ -1,55 +1,81 @@
-import { useMemo, useState } from 'react'
-import { BellRing, ChefHat, CheckCircle2, Clock3, Coffee, Flame, Timer, Utensils } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useServiceStore } from '../store/serviceStore'
 import type { FloorSpace } from '../types/floorPlan'
-import type { KitchenTicket, KitchenTicketStatus, TableOrder } from '../types/service'
+import type { KitchenTicket, KitchenTicketStatus, Product, TableOrder } from '../types/service'
 import './KitchenView.css'
 
-const kitchenStatuses: Array<{ id: 'sent' | 'preparing' | 'ready'; label: string; caption: string }> = [
-  { id: 'sent', label: 'Pendientes', caption: 'Por aceptar' },
-  { id: 'preparing', label: 'En preparación', caption: 'Elaborando ahora' },
-  { id: 'ready', label: 'Listas', caption: 'Esperando salida' },
+type Station = KitchenTicket['station']
+type ActiveStatus = 'sent' | 'preparing' | 'ready'
+
+const columns: Array<{ id: ActiveStatus; label: string; action: string }> = [
+  { id: 'sent', label: 'Nuevas', action: 'Marchar' },
+  { id: 'preparing', label: 'Marchando', action: 'Al pase' },
+  { id: 'ready', label: 'Pase', action: 'Servida' },
 ]
 
-function minutesSince(iso: string) {
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
+const nextStatus: Record<ActiveStatus, KitchenTicketStatus> = { sent: 'preparing', preparing: 'ready', ready: 'served' }
+
+/** Minutes after which a ticket turns amber, then red. */
+const WAIT_WARNING = 10
+const WAIT_LATE = 20
+const CLOCK_TICK_MS = 30_000
+
+const stationTitles: Record<Station, string> = { kitchen: 'Cocina', bar: 'Barra' }
+
+function minutesSince(iso: string, now: number) {
+  return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000))
 }
 
-export function KitchenView({ space }: { space: FloorSpace }) {
+function useNow(intervalMs: number) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+export function KitchenView({ space, station }: { space: FloorSpace; station: Station }) {
   const orders = useServiceStore((state) => state.orders)
   const kitchenTickets = useServiceStore((state) => state.kitchenTickets)
   const products = useServiceStore((state) => state.products)
   const setKitchenTicketStatus = useServiceStore((state) => state.setKitchenTicketStatus)
-  const [station, setStation] = useState<'all' | 'kitchen' | 'bar'>('all')
+  const now = useNow(CLOCK_TICK_MS)
 
-  const activeTickets = kitchenTickets.filter((ticket) => ['sent', 'preparing', 'ready'].includes(ticket.status))
-  const stationTickets = useMemo(() => activeTickets.filter((ticket) => station === 'all' || ticket.station === station), [activeTickets, station])
-  const averageWait = activeTickets.length ? Math.round(activeTickets.reduce((sum, ticket) => sum + minutesSince(ticket.createdAt), 0) / activeTickets.length) : 0
-  const delayed = activeTickets.filter((ticket) => minutesSince(ticket.createdAt) >= 25 && ticket.status !== 'ready').length
+  const tickets = kitchenTickets
+    .filter((ticket) => ticket.station === station && ticket.status !== 'served')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const pending = tickets.filter((ticket) => ticket.status !== 'ready')
+  const late = pending.filter((ticket) => minutesSince(ticket.createdAt, now) >= WAIT_LATE).length
+  const oldest = pending.length ? minutesSince(pending[0].createdAt, now) : 0
+  const clock = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(now)
 
-  return <main className="kitchen-shell">
-    <header className="kitchen-command">
-      <div className="kitchen-title"><span><ChefHat size={22} /></span><div><small>PANTALLA DE PRODUCCIÓN</small><h1>Cocina · {space.name}</h1><p>Actualización de comandas en tiempo real</p></div></div>
-      <div className="station-switch">
-        <button className={station === 'all' ? 'active' : ''} onClick={() => setStation('all')}><Utensils size={15} /> Todo</button>
-        <button className={station === 'kitchen' ? 'active' : ''} onClick={() => setStation('kitchen')}><Flame size={15} /> Cocina</button>
-        <button className={station === 'bar' ? 'active' : ''} onClick={() => setStation('bar')}><Coffee size={15} /> Barra</button>
-      </div>
-      <div className="kitchen-metrics">
-        <KitchenMetric label="Comandas activas" value={String(activeTickets.length)} icon={<BellRing size={17} />} />
-        <KitchenMetric label="Espera media" value={`${averageWait} min`} icon={<Timer size={17} />} />
-        <KitchenMetric label="Con demora" value={String(delayed)} icon={<Clock3 size={17} />} alert={delayed > 0} />
-      </div>
+  return <main className="kds">
+    <header className="kds-bar">
+      <h1>{stationTitles[station]}</h1>
+      <span className="kds-stat"><strong>{pending.length}</strong> en marcha</span>
+      {pending.length > 0 && <span className="kds-stat"><strong>{oldest}′</strong> la más antigua</span>}
+      {late > 0 && <span className="kds-stat late"><strong>{late}</strong> con retraso</span>}
+      <span className="kds-clock">{clock}</span>
     </header>
 
-    <section className="kitchen-board">
-      {kitchenStatuses.map((column) => {
-        const columnTickets = stationTickets.filter((ticket) => ticket.status === column.id)
-        return <div className={`kitchen-column ${column.id}`} key={column.id}>
-          <header><div><span className="column-status-dot" /><h2>{column.label}</h2><small>{column.caption}</small></div><strong>{columnTickets.length}</strong></header>
-          <div className="kitchen-card-list">
-            {columnTickets.map((ticket) => <KitchenCard key={ticket.id} ticket={ticket} order={orders.find((order) => order.id === ticket.orderId)} space={space} advance={(status) => setKitchenTicketStatus(ticket.id, status)} products={products} />)}
-            {!columnTickets.length && <div className="empty-kitchen-column"><CheckCircle2 size={27} /><strong>Todo al día</strong><small>No hay comandas en esta fase</small></div>}
+    <section className="kds-board">
+      {columns.map((column) => {
+        const columnTickets = tickets.filter((ticket) => ticket.status === column.id)
+        return <div className={`kds-column ${column.id}`} key={column.id}>
+          <h2>{column.label}<span>{columnTickets.length}</span></h2>
+          <div className="kds-tickets">
+            {columnTickets.map((ticket) => <TicketCard
+              key={ticket.id}
+              ticket={ticket}
+              order={orders.find((order) => order.id === ticket.orderId)}
+              tableName={space.tables.find((item) => item.id === ticket.tableId)?.name}
+              products={products}
+              wait={minutesSince(ticket.createdAt, now)}
+              actionLabel={column.action}
+              onAdvance={() => setKitchenTicketStatus(ticket.id, nextStatus[column.id])}
+            />)}
+            {!columnTickets.length && <p className="kds-empty">—</p>}
           </div>
         </div>
       })}
@@ -57,23 +83,40 @@ export function KitchenView({ space }: { space: FloorSpace }) {
   </main>
 }
 
-function KitchenCard({ ticket, order, space, advance, products }: { ticket: KitchenTicket; order?: TableOrder; space: FloorSpace; advance: (status: KitchenTicketStatus) => void; products: ReturnType<typeof useServiceStore.getState>['products'] }) {
-  const table = space.tables.find((item) => item.id === ticket.tableId)
-  const wait = minutesSince(ticket.createdAt)
-  const visibleLines = ticket.lines
-  const nextStatus = ticket.status === 'sent' ? 'preparing' : ticket.status === 'preparing' ? 'ready' : 'served'
-  return <article className={`kitchen-card ${wait >= 25 && ticket.status !== 'ready' ? 'delayed' : ''}`}>
-    <header><div><small>MESA · COMANDA #{ticket.round} · {ticket.station === 'bar' ? 'BARRA' : 'COCINA'}</small><strong>{table?.name ?? ticket.tableId}</strong></div><span className="kitchen-time"><Clock3 size={13} /> {wait} min</span></header>
-    <div className="kitchen-covers">{order?.covers ?? '—'} comensales · {visibleLines.reduce((sum, line) => sum + line.quantity, 0)} {visibleLines.reduce((sum, line) => sum + line.quantity, 0) === 1 ? 'artículo' : 'artículos'}</div>
-    <div className="kitchen-lines">{visibleLines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
-      return <div key={line.id}><strong>{line.quantity}</strong><span>{product?.name ?? line.productId}</span>{(line.modifiers.length > 0 || line.note) && <small>{line.modifiers.length ? line.modifiers.map((modifier) => modifier.name).join(' · ') : ''}{line.modifiers.length && line.note ? ' · ' : ''}{line.note ?? ''}</small>}</div>
-    })}</div>
-    {ticket.notes && <p className="kitchen-note"><strong>NOTA</strong>{ticket.notes}</p>}
-    <button className="kitchen-advance" onClick={() => advance(nextStatus)}>{ticket.status === 'sent' ? <><Flame size={16} /> Empezar preparación</> : ticket.status === 'preparing' ? <><BellRing size={16} /> Marcar como lista</> : <><CheckCircle2 size={16} /> Entregada en mesa</>}</button>
-  </article>
+type TicketCardProps = {
+  ticket: KitchenTicket
+  order?: TableOrder
+  tableName?: string
+  products: Product[]
+  wait: number
+  actionLabel: string
+  onAdvance: () => void
 }
 
-function KitchenMetric({ label, value, icon, alert = false }: { label: string; value: string; icon: React.ReactNode; alert?: boolean }) {
-  return <div className={`kitchen-metric ${alert ? 'alert' : ''}`}><span>{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>
+function TicketCard({ ticket, order, tableName, products, wait, actionLabel, onAdvance }: TicketCardProps) {
+  const urgency = ticket.status === 'ready' ? 'ready' : wait >= WAIT_LATE ? 'late' : wait >= WAIT_WARNING ? 'warn' : 'ok'
+  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date(ticket.createdAt))
+  return <article className={`kds-ticket ${urgency}`}>
+    <header>
+      <strong>{tableName ?? 'Mesa'}</strong>
+      <span className="kds-wait">{wait}′</span>
+    </header>
+    <div className="kds-ticket-meta">
+      <span>Ronda {ticket.round}</span>
+      {order && <span>{order.covers} pax</span>}
+      <span>{time}</span>
+    </div>
+    <ul className="kds-lines">
+      {ticket.lines.map((line) => {
+        const product = products.find((item) => item.id === line.productId)
+        const extras = [...line.modifiers.map((modifier) => modifier.name), line.note].filter(Boolean)
+        return <li key={line.id}>
+          <b>{line.quantity}</b>
+          <span>{product?.name ?? line.productId}{extras.length > 0 && <em>{extras.join(' · ')}</em>}</span>
+        </li>
+      })}
+    </ul>
+    {ticket.notes && <p className="kds-note">{ticket.notes}</p>}
+    <button className="kds-advance" onClick={onAdvance}>{actionLabel}</button>
+  </article>
 }

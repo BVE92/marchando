@@ -9,9 +9,9 @@ const ROOM_X = 56
 const ROOM_Y = 56
 const PIXELS_PER_METER = 48
 const STATUS_COLORS = {
-  free: { fill: '#ffffff', stroke: '#1f9d77', badge: '#dff7ef' },
-  occupied: { fill: '#fff8f2', stroke: '#e87838', badge: '#fee9dc' },
-  reserved: { fill: '#f7f4ff', stroke: '#8067d7', badge: '#eae4ff' },
+  free: { fill: '#ffffff', stroke: '#2d7a4c', badge: '#e3f1e8' },
+  occupied: { fill: '#2b2a27', stroke: '#1a1917', badge: '#45423c' },
+  reserved: { fill: '#e4ebf7', stroke: '#2c5aa8', badge: '#ffffff' },
 }
 
 export function FloorCanvas({ space }: { space: FloorSpace }) {
@@ -130,11 +130,11 @@ export function FloorCanvas({ space }: { space: FloorSpace }) {
               onDragFinish={hideGuides}
             />
           ))}
-          <Line ref={verticalGuideRef} points={[0, 0, 0, stageHeight]} stroke="#bd8a38" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
-          <Line ref={horizontalGuideRef} points={[0, 0, stageWidth, 0]} stroke="#bd8a38" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
+          <Line ref={verticalGuideRef} points={[0, 0, 0, stageHeight]} stroke="#e0512a" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
+          <Line ref={horizontalGuideRef} points={[0, 0, stageWidth, 0]} stroke="#e0512a" strokeWidth={1} dash={[5, 4]} listening={false} visible={false} />
           <Transformer
             ref={transformerRef}
-            rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#741f2d" borderDash={[5, 4]}
+            rotateEnabled={selection?.type !== 'space'} rotateAnchorOffset={24} borderStroke="#e0512a" borderDash={[5, 4]}
             anchorFill="#ffffff" anchorStroke="#151713" anchorSize={9}
             keepRatio={false}
             enabledAnchors={['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']}
@@ -173,24 +173,24 @@ function RoomBoundary({ space, selected, setRef, onSelect, onChange, onPointChan
       }}
     >
       {space.outlineMode === 'rectangle' ? <Rect
-        name="floor-background" width={space.roomWidth} height={space.roomHeight} fill="#fffdf7"
-        stroke={selected ? '#762131' : '#5f5a52'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
-        shadowColor="#3b1b20" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
+        name="floor-background" width={space.roomWidth} height={space.roomHeight} fill="#fbfaf7"
+        stroke={selected ? '#e0512a' : '#5f5a52'} strokeWidth={selected ? 4 : 3} cornerRadius={2}
+        shadowColor="#1a1917" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
       /> : <Line
-        name="floor-background" points={space.outline.flatMap((point) => [point.x, point.y])} closed fill="#fffdf7"
-        stroke={selected ? '#762131' : '#5f5a52'} strokeWidth={selected ? 4 : 3}
-        shadowColor="#3b1b20" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
+        name="floor-background" points={space.outline.flatMap((point) => [point.x, point.y])} closed fill="#fbfaf7"
+        stroke={selected ? '#e0512a' : '#5f5a52'} strokeWidth={selected ? 4 : 3}
+        shadowColor="#1a1917" shadowBlur={22} shadowOpacity={.18} shadowOffsetY={8}
       />}
-      <Line points={[0, -13, space.roomWidth, -13]} stroke="#a87528" strokeWidth={1} />
-      <Line points={[0, -18, 0, -8]} stroke="#a87528" strokeWidth={1} />
-      <Line points={[space.roomWidth, -18, space.roomWidth, -8]} stroke="#a87528" strokeWidth={1} />
-      <Text x={space.roomWidth / 2 - 32} y={-31} width={64} text={widthLabel} align="center" fontSize={10} fontStyle="bold" fill="#6d2633" />
-      <Line points={[-13, 0, -13, space.roomHeight]} stroke="#a87528" strokeWidth={1} />
-      <Line points={[-18, 0, -8, 0]} stroke="#a87528" strokeWidth={1} />
-      <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#a87528" strokeWidth={1} />
-      <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#6d2633" rotation={-90} />
+      <Line points={[0, -13, space.roomWidth, -13]} stroke="#77726a" strokeWidth={1} />
+      <Line points={[0, -18, 0, -8]} stroke="#77726a" strokeWidth={1} />
+      <Line points={[space.roomWidth, -18, space.roomWidth, -8]} stroke="#77726a" strokeWidth={1} />
+      <Text x={space.roomWidth / 2 - 32} y={-31} width={64} text={widthLabel} align="center" fontSize={10} fontStyle="bold" fill="#45423c" />
+      <Line points={[-13, 0, -13, space.roomHeight]} stroke="#77726a" strokeWidth={1} />
+      <Line points={[-18, 0, -8, 0]} stroke="#77726a" strokeWidth={1} />
+      <Line points={[-18, space.roomHeight, -8, space.roomHeight]} stroke="#77726a" strokeWidth={1} />
+      <Text x={-39} y={space.roomHeight / 2 + 32} width={64} text={heightLabel} align="center" fontSize={10} fontStyle="bold" fill="#45423c" rotation={-90} />
       {space.outlineMode === 'custom' && selected && space.outline.map((point, index) => <Circle
-        key={index} x={point.x} y={point.y} radius={8} fill="#e0ad5c" stroke="#6f1827" strokeWidth={2} draggable
+        key={index} x={point.x} y={point.y} radius={8} fill="#ffffff" stroke="#1a1917" strokeWidth={2} draggable
         onDragEnd={(event) => onPointChange(index, { x: Math.round(event.target.x() / GRID_SIZE) * GRID_SIZE, y: Math.round(event.target.y() / GRID_SIZE) * GRID_SIZE })}
         onDblClick={() => onPointRemove(index)} onDblTap={() => onPointRemove(index)}
       />)}
@@ -239,14 +239,14 @@ function InteractiveGroup({ entity, setRef, onSelect, onChange, children, locked
 function FixtureNode({ fixture, selected, setRef, onSelect, onChange, locked }: {
   fixture: FloorFixture; selected: boolean; locked: boolean; setRef: (node: Konva.Group | null) => void; onSelect: () => void; onChange: (patch: Partial<FloorFixture>) => void
 }) {
-  const common = { stroke: selected ? '#762131' : '#5a554e', strokeWidth: selected ? 3 : 2 }
+  const common = { stroke: selected ? '#e0512a' : '#5a554e', strokeWidth: selected ? 3 : 2 }
   return (
     <InteractiveGroup entity={fixture} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked}>
       {fixture.kind === 'wall' && <Rect width={fixture.width} height={fixture.height} fill="#4e4a45" {...common} shadowColor="#2b1d1c" shadowBlur={5} shadowOpacity={.22} />}
       {fixture.kind === 'column' && <><Rect width={fixture.width} height={fixture.height} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: fixture.width, y: fixture.height }} fillLinearGradientColorStops={[0, '#eee4d5', .55, '#cbbca8', 1, '#a99883']} cornerRadius={3} {...common} shadowColor="#3b2d29" shadowBlur={7} shadowOpacity={.18} /><Line points={[5, 5, fixture.width - 5, fixture.height - 5]} stroke="#a18b72" /><Line points={[fixture.width - 5, 5, 5, fixture.height - 5]} stroke="#a18b72" /></>}
-      {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: 0, y: fixture.height }} fillLinearGradientColorStops={[0, '#e9decf', .5, '#cbb9a3', 1, '#a99378']} cornerRadius={6} {...common} shadowColor="#3f2926" shadowBlur={9} shadowOpacity={.2} shadowOffsetY={3} /><Line points={[7, 7, fixture.width - 7, 7]} stroke="rgba(255,255,255,.65)" strokeWidth={1} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#5f4d43" letterSpacing={1.5} /></>}
-      {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#7a1f2b" strokeWidth={3} /></>}
-      {fixture.kind === 'window' && <><Rect width={fixture.width} height={fixture.height} fill="#dcecf0" stroke={selected ? '#7a1f2b' : '#57808a'} strokeWidth={selected ? 3 : 2} /><Line points={[4, fixture.height / 2, fixture.width - 4, fixture.height / 2]} stroke="#ffffff" strokeWidth={2} /></>}
+      {fixture.kind === 'bar' && <><Rect width={fixture.width} height={fixture.height} fill="#d9d5cc" cornerRadius={4} {...common} /><Text y={fixture.height / 2 - 6} width={fixture.width} text={fixture.name.toUpperCase()} align="center" fontSize={11} fontStyle="bold" fill="#45423c" fontFamily="Barlow Condensed" letterSpacing={1.5} /></>}
+      {fixture.kind === 'door' && <><Line points={[0, fixture.height / 2, fixture.width, fixture.height / 2]} {...common} /><Line points={[0, fixture.height / 2, fixture.width * .72, -fixture.width * .35]} stroke="#8f948b" strokeWidth={2} /><Line points={[fixture.width, fixture.height / 2, fixture.width * .92, fixture.height / 2 - 8]} stroke="#e0512a" strokeWidth={3} /></>}
+      {fixture.kind === 'window' && <><Rect width={fixture.width} height={fixture.height} fill="#dcecf0" stroke={selected ? '#e0512a' : '#57808a'} strokeWidth={selected ? 3 : 2} /><Line points={[4, fixture.height / 2, fixture.width - 4, fixture.height / 2]} stroke="#ffffff" strokeWidth={2} /></>}
       {fixture.kind === 'restricted' && <><Rect width={fixture.width} height={fixture.height} fill="rgba(185,72,58,.12)" stroke="#a8403b" strokeWidth={selected ? 3 : 2} dash={[8, 5]} cornerRadius={5} shadowColor="#7a241f" shadowBlur={6} shadowOpacity={.1} />{Array.from({ length: Math.ceil(fixture.width / 18) }, (_, index) => <Line key={index} points={[index * 18, fixture.height, Math.min(fixture.width, index * 18 + fixture.height), 0]} stroke="rgba(159,54,48,.28)" strokeWidth={5} />)}<Text y={fixture.height / 2 - 6} width={fixture.width} text="NO TRANSITABLE" align="center" fontSize={9} fontStyle="bold" fill="#8b312c" /></>}
     </InteractiveGroup>
   )
@@ -259,13 +259,13 @@ function TableNode({ table, selected, setRef, onSelect, onChange, locked, collis
   const seats = chairPositions(table)
   return (
     <InteractiveGroup entity={table} setRef={setRef} onSelect={onSelect} onChange={onChange} locked={locked} onSmartDrag={onSmartDrag} onDragFinish={onDragFinish}>
-      {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fillLinearGradientStartPoint={{ x: -4, y: -4 }} fillLinearGradientEndPoint={{ x: 5, y: 5 }} fillLinearGradientColorStops={[0, '#eee8de', .6, '#c6bcae', 1, '#998f83']} stroke="#80776d" strokeWidth={1} shadowColor="#3f3731" shadowBlur={3} shadowOpacity={.15} />)}
+      {seats.map((seat, index) => <Circle key={index} x={seat.x} y={seat.y} radius={7} fill="#d9d5cc" stroke="#9a958b" strokeWidth={1} />)}
       {table.shape === 'round' || table.shape === 'oval'
         ? <Ellipse x={table.width / 2} y={table.height / 2} radiusX={table.width / 2} radiusY={table.height / 2} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />
         : <Rect width={table.width} height={table.height} fill={colors.fill} stroke={colors.stroke} strokeWidth={selected ? 3 : 2} cornerRadius={table.shape === 'square' ? 10 : 14} shadowColor="#252820" shadowBlur={selected ? 12 : 5} shadowOpacity={.12} />}
-      <Text y={table.height / 2 - 17} width={table.width} text={table.name} align="center" fontSize={14} fontStyle="bold" fill="#282b26" />
+      <Text y={table.height / 2 - 17} width={table.width} text={table.name} align="center" fontSize={16} fontFamily="Barlow Condensed" fontStyle="bold" fill={table.status === 'occupied' ? '#ffffff' : '#1a1917'} />
       <Rect x={table.width / 2 - 18} y={table.height / 2 + 5} width={36} height={20} fill={colors.badge} cornerRadius={10} />
-      <Text x={table.width / 2 - 18} y={table.height / 2 + 9} width={36} text={`${table.seats} p`} align="center" fontSize={10} fontStyle="bold" fill={colors.stroke} />
+      <Text x={table.width / 2 - 18} y={table.height / 2 + 9} width={36} text={`${table.seats} p`} align="center" fontSize={11} fontFamily="Barlow" fontStyle="bold" fill={table.status === 'occupied' ? '#e9e6df' : colors.stroke} />
       {collision && <><Circle x={table.width - 2} y={2} radius={10} fill="#c64e40" /><Text x={table.width - 7} y={-5} text="!" fontSize={13} fontStyle="bold" fill="#fff" /></>}
     </InteractiveGroup>
   )

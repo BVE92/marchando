@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import {
-  Activity, AppWindow, Armchair, Ban, Box, BrickWall, Building2, CalendarDays, CheckCircle2, ChefHat, ChevronDown, CircleDot, Copy, DoorOpen, Eye, EyeOff,
-  Grid2X2, LayoutDashboard, Layers3, Lock, LogOut, Magnet, Minus, MousePointer2, PanelTop, Plus, Redo2, RotateCcw, Ruler,
-  Sparkles, Square, Trash2, Undo2, Unlock, Users, UtensilsCrossed, Wifi, WifiOff,
+  Activity, AppWindow, Ban, Box, BrickWall, Circle, Copy, DoorOpen, Eye, EyeOff, Layers3, Lock, LogOut, Minus, PanelTop, Plus,
+  RectangleHorizontal, Redo2, RotateCcw, Ruler, Square, Trash2, Undo2, Unlock, Wifi, WifiOff,
 } from 'lucide-react'
 import { FloorCanvas } from './components/FloorCanvas'
 import { AuditPanel } from './components/AuditPanel'
@@ -38,90 +37,94 @@ function App() {
   return <><SyncBridge /><WorkspaceApp user={user} /></>
 }
 
+type AppMode = 'service' | 'bar' | 'kitchen' | 'reservations' | 'editor'
+
+const modeLabels: Record<AppMode, string> = { service: 'Sala', bar: 'Barra', kitchen: 'Cocina', reservations: 'Reservas', editor: 'Plano' }
+
+const modesFor = (role: SessionUser['role']): AppMode[] => {
+  if (role === 'kitchen') return ['kitchen', 'bar']
+  if (role === 'waiter') return ['service', 'bar', 'reservations']
+  return ['service', 'bar', 'kitchen', 'reservations', 'editor']
+}
+
+const syncLabels = { synced: 'En línea', saving: 'Guardando…', connecting: 'Conectando…', offline: 'Sin conexión', error: 'Error al guardar' } as const
+
 function WorkspaceApp({ user }: { user: SessionUser }) {
   const store = useFloorPlanStore()
   const logout = useAuthStore((state) => state.logout)
   const syncStatus = useSyncStore((state) => state.status)
   const presence = useSyncStore((state) => state.presence)
-  const [appMode, setAppMode] = useState<'editor' | 'service' | 'kitchen' | 'reservations'>(user.role === 'kitchen' ? 'kitchen' : 'service')
+  const modes = modesFor(user.role)
+  const [appMode, setAppMode] = useState<AppMode>(modes[0])
   const [auditOpen, setAuditOpen] = useState(false)
-  const canServe = user.role !== 'kitchen'
   const canManage = user.role === 'manager'
   const activeSpace = store.spaces.find((space) => space.id === store.activeSpaceId) ?? store.spaces[0]
   const selectedTable = store.selection?.type === 'table' ? activeSpace.tables.find((table) => table.id === store.selection?.id) : undefined
   const selectedFixture = store.selection?.type === 'fixture' ? activeSpace.fixtures.find((fixture) => fixture.id === store.selection?.id) : undefined
   const totalSeats = activeSpace.tables.reduce((sum, table) => sum + table.seats, 0)
+  const initials = user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')
+  const online = syncStatus === 'synced' || syncStatus === 'saving'
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell mode-${appMode}`}>
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark"><LayoutDashboard size={19} /></div>
-          <div className="brand-copy"><span className="brand-overline">RESTAURANT OPERATING SYSTEM</span><strong>Marchando</strong><span>Tu restaurante en movimiento</span></div>
-        </div>
-        <div className="venue-switcher">
-          <span className="venue-icon"><Building2 size={18} /></span>
-          <div><span className="eyebrow">{import.meta.env.DEV ? 'ENTORNO LOCAL' : 'PROYECTO DEMO'}</span><strong>La Esquina · Madrid</strong><small>{activeSpace.name} · {appMode === 'editor' ? 'Plano operativo' : appMode === 'service' ? 'Servicio activo' : appMode === 'kitchen' ? 'Producción de cocina' : 'Agenda de reservas'}</small></div>
-          <ChevronDown size={16} />
-        </div>
-        <div className="topbar-actions">
-          <nav className="mode-nav" aria-label="Áreas de Marchando">
-            {canServe && <button className={appMode === 'service' ? 'active' : ''} onClick={() => setAppMode('service')}><UtensilsCrossed size={14} /> Sala</button>}
-            <button className={appMode === 'kitchen' ? 'active' : ''} onClick={() => setAppMode('kitchen')}><ChefHat size={14} /> Cocina</button>
-            {canServe && <button className={appMode === 'reservations' ? 'active' : ''} onClick={() => setAppMode('reservations')}><CalendarDays size={14} /> Reservas</button>}
-            {canManage && <button className={`editor-nav ${appMode === 'editor' ? 'active' : ''}`} onClick={() => setAppMode('editor')}><LayoutDashboard size={14} /> Plano</button>}
-          </nav>
-          <div className={`sync-state ${syncStatus}`} title={`${presence.length} usuarios conectados`}>{syncStatus === 'synced' || syncStatus === 'saving' ? <Wifi size={14} /> : <WifiOff size={14} />}<span><strong>{syncStatus === 'saving' ? 'Guardando…' : syncStatus === 'synced' ? 'Sincronizado' : syncStatus === 'connecting' ? 'Conectando…' : 'Sin conexión'}</strong><small>{presence.length} en línea</small></span></div>
-          {canManage && <button className="audit-trigger" onClick={() => setAuditOpen(true)}><Activity size={14} /> Actividad</button>}
-          <div className="user-session"><span>{user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><div><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div><button aria-label="Cerrar sesión" onClick={logout}><LogOut size={15} /></button></div>
+        <div className="wordmark" aria-label="Marchando">marchando<span>.</span></div>
+        <nav className="mode-nav" aria-label="Pantallas">
+          {modes.map((mode) => <button key={mode} className={appMode === mode ? 'active' : ''} aria-current={appMode === mode ? 'page' : undefined} onClick={() => setAppMode(mode)}>{modeLabels[mode]}</button>)}
+        </nav>
+        <div className="topbar-meta">
+          <span className="venue-name">La Esquina{appMode !== 'reservations' ? ` · ${activeSpace.name}` : ''}</span>
+          <span className={`sync-state ${syncStatus}`} title={presence.map((person) => person.name).join(', ')}>
+            {online ? <Wifi size={15} /> : <WifiOff size={15} />}{syncLabels[syncStatus]}{online && presence.length > 1 ? ` · ${presence.length} conectados` : ''}
+          </span>
+          {canManage && <button className="topbar-button" onClick={() => setAuditOpen(true)}><Activity size={16} /> Actividad</button>}
+          <div className="user-session">
+            <span className={`avatar role-${user.role}`}>{initials}</span>
+            <span className="user-name">{user.name.split(' ')[0]}<small>{roleLabels[user.role]}</small></span>
+            <button className="topbar-button icon" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={logout}><LogOut size={16} /></button>
+          </div>
         </div>
       </header>
 
-      {appMode === 'service' ? <ServiceView space={activeSpace} /> : appMode === 'kitchen' ? <KitchenView space={activeSpace} /> : appMode === 'reservations' ? <ReservationsView space={activeSpace} /> : <main className="workspace">
+      {appMode === 'service' ? <ServiceView space={activeSpace} />
+        : appMode === 'kitchen' || appMode === 'bar' ? <KitchenView key={appMode} space={activeSpace} station={appMode === 'bar' ? 'bar' : 'kitchen'} />
+        : appMode === 'reservations' ? <ReservationsView space={activeSpace} />
+        : <main className="workspace">
         <aside className="left-panel">
-          <div className="panel-intro">
-            <span className="panel-intro-icon"><Sparkles size={15} /></span>
-            <div><span>ESTUDIO DE PLANO</span><strong>Biblioteca del local</strong><small>Arrastra, combina y adapta cada elemento</small></div>
-          </div>
-          <section className="panel-section spaces-section">
-            <p className="panel-kicker">ESPACIOS</p>
+          <section className="panel-section">
+            <h3 className="section-title">Espacios</h3>
             {store.spaces.map((space) => (
-              <button className={`space-card ${space.id === activeSpace.id ? 'active' : ''}`} key={space.id} onClick={() => store.setActiveSpace(space.id)}>
-                <span className="space-icon"><Grid2X2 size={18} /></span>
-                <span className="space-copy"><strong>{space.name}</strong><small>{space.tables.length} mesas · {spaceArea(space)} m²</small></span>
-                <span className="space-state">{space.id === activeSpace.id ? 'ACTIVO' : 'ABRIR'}</span>
+              <button className={`space-row ${space.id === activeSpace.id ? 'active' : ''}`} key={space.id} onClick={() => store.setActiveSpace(space.id)}>
+                <strong>{space.name}</strong><small>{space.tables.length} mesas · {spaceArea(space)} m²</small>
               </button>
             ))}
-            <button className="space-card muted" onClick={store.addSpace}>
-              <span className="space-icon"><Plus size={18} /></span>
-              <span className="space-copy"><strong>Crear otro espacio</strong><small>Terraza, barra, planta…</small></span>
-            </button>
+            <button className="space-row add" onClick={store.addSpace}><Plus size={16} /> Nuevo espacio</button>
           </section>
 
           <section className="panel-section">
-            <p className="panel-kicker">MESAS</p>
+            <h3 className="section-title">Añadir mesa</h3>
             <div className="tool-grid">
-              <ToolButton icon={<CircleDot size={20} />} label="Redonda" onClick={() => store.addTable('round')} />
-              <ToolButton icon={<CircleDot size={20} />} label="Ovalada" onClick={() => store.addTable('oval')} />
-              <ToolButton icon={<Square size={20} />} label="Cuadrada" onClick={() => store.addTable('square')} />
-              <ToolButton icon={<Armchair size={20} />} label="Rectangular" onClick={() => store.addTable('rectangle')} />
+              <ToolButton icon={<Circle size={18} />} label="Redonda" onClick={() => store.addTable('round')} />
+              <ToolButton icon={<Circle size={18} className="oval-icon" />} label="Ovalada" onClick={() => store.addTable('oval')} />
+              <ToolButton icon={<Square size={18} />} label="Cuadrada" onClick={() => store.addTable('square')} />
+              <ToolButton icon={<RectangleHorizontal size={18} />} label="Rectangular" onClick={() => store.addTable('rectangle')} />
             </div>
           </section>
 
           <section className="panel-section">
-            <p className="panel-kicker">ESTRUCTURA</p>
-            <div className="tool-grid compact-tools">
-              <ToolButton icon={<BrickWall size={20} />} label="Pared" onClick={() => store.addFixture('wall')} />
-              <ToolButton icon={<DoorOpen size={20} />} label="Puerta" onClick={() => store.addFixture('door')} />
-              <ToolButton icon={<AppWindow size={20} />} label="Ventana" onClick={() => store.addFixture('window')} />
-              <ToolButton icon={<Box size={20} />} label="Columna" onClick={() => store.addFixture('column')} />
-              <ToolButton icon={<PanelTop size={20} />} label="Barra" onClick={() => store.addFixture('bar')} />
-              <ToolButton icon={<Ban size={20} />} label="Zona bloqueada" onClick={() => store.addFixture('restricted')} />
+            <h3 className="section-title">Estructura</h3>
+            <div className="tool-grid">
+              <ToolButton icon={<BrickWall size={18} />} label="Pared" onClick={() => store.addFixture('wall')} />
+              <ToolButton icon={<DoorOpen size={18} />} label="Puerta" onClick={() => store.addFixture('door')} />
+              <ToolButton icon={<AppWindow size={18} />} label="Ventana" onClick={() => store.addFixture('window')} />
+              <ToolButton icon={<Box size={18} />} label="Columna" onClick={() => store.addFixture('column')} />
+              <ToolButton icon={<PanelTop size={18} />} label="Barra" onClick={() => store.addFixture('bar')} />
+              <ToolButton icon={<Ban size={18} />} label="Zona bloqueada" onClick={() => store.addFixture('restricted')} />
             </div>
           </section>
 
-          <section className="panel-section layer-section">
-            <p className="panel-kicker"><Layers3 size={12} /> CAPAS</p>
+          <section className="panel-section">
+            <h3 className="section-title"><Layers3 size={14} /> Capas</h3>
             <LayerRow id="furniture" label="Mobiliario" />
             <LayerRow id="structure" label="Estructura" />
             <LayerRow id="restricted" label="No transitable" />
@@ -130,26 +133,21 @@ function WorkspaceApp({ user }: { user: SessionUser }) {
 
         <section className="canvas-area">
           <div className="canvas-toolbar">
-            <div className="canvas-context"><span className="editor-mode"><MousePointer2 size={12} /> EDICIÓN</span><span className="breadcrumb">La Esquina /</span><strong>{activeSpace.name}</strong><span className="capacity-chip"><Users size={13} /> {totalSeats} plazas</span></div>
+            <div className="canvas-context"><strong>{activeSpace.name}</strong><span>{activeSpace.tables.length} mesas · {totalSeats} plazas · cuadrícula 0,5 m</span></div>
             <div className="history-actions">
-              <span className="editor-indicator"><Ruler size={14} /> 0,5 m</span>
-              <span className="editor-indicator"><Magnet size={14} /> Ajuste</span>
-              <span className="divider" />
-              <button aria-label="Deshacer" disabled={!store.history.length} onClick={store.undo}><Undo2 size={18} /></button>
-              <button aria-label="Rehacer" disabled={!store.future.length} onClick={store.redo}><Redo2 size={18} /></button>
-              <span className="divider" />
-              <button className="reset-button" onClick={store.resetPlan}><RotateCcw size={16} /> Restablecer</button>
+              <button aria-label="Deshacer" title="Deshacer" disabled={!store.history.length} onClick={store.undo}><Undo2 size={18} /></button>
+              <button aria-label="Rehacer" title="Rehacer" disabled={!store.future.length} onClick={store.redo}><Redo2 size={18} /></button>
+              <button className="reset-button" onClick={store.resetPlan}><RotateCcw size={15} /> Restablecer</button>
             </div>
           </div>
           <FloorCanvas space={activeSpace} />
           <div className="canvas-status">
-            <strong>LEYENDA</strong><span><i className="status-dot free" /> Libre</span><span><i className="status-dot occupied" /> Ocupada</span><span><i className="status-dot reserved" /> Reservada</span>
+            <span><i className="status-dot free" /> Libre</span><span><i className="status-dot occupied" /> Ocupada</span><span><i className="status-dot reserved" /> Reservada</span>
           </div>
         </section>
 
         <aside className="right-panel">
-          <div className="inspector-meta"><span>PROPIEDADES</span><span><CheckCircle2 size={12} /> Actualización en directo</span></div>
-          <div className="inspector-content">{selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}</div>
+          {selectedTable ? <TableInspector table={selectedTable} /> : selectedFixture ? <FixtureInspector fixture={selectedFixture} /> : <SpaceInspector />}
         </aside>
       </main>}
       {auditOpen && <AuditPanel onClose={() => setAuditOpen(false)} />}
@@ -161,7 +159,7 @@ function InspectorHeader({ kicker, title }: { kicker: string; title: string }) {
   const removeSelected = useFloorPlanStore((state) => state.removeSelected)
   return (
     <div className="inspector-heading">
-      <div><p className="panel-kicker">{kicker}</p><h2>{title}</h2></div>
+      <div><p className="inspector-kicker">{kicker}</p><h2>{title}</h2></div>
       <button className="icon-button danger" aria-label="Eliminar elemento" onClick={removeSelected}><Trash2 size={18} /></button>
     </div>
   )
@@ -172,22 +170,22 @@ function TableInspector({ table }: { table: FloorTable }) {
   const duplicate = useFloorPlanStore((state) => state.duplicateSelected)
   return (
     <>
-      <InspectorHeader kicker="MESA SELECCIONADA" title={table.name} />
+      <InspectorHeader kicker="Mesa" title={table.name} />
       <TextField label="Nombre" value={table.name} onChange={(name) => update(table.id, { name })} />
       <div className="field"><span>Forma</span><div className="segmented">
         {(Object.keys(shapeLabels) as TableShape[]).map((shape) => <button className={table.shape === shape ? 'active' : ''} key={shape} onClick={() => changeTableShape(table, shape, update)}>{shapeLabels[shape]}</button>)}
       </div></div>
-      <div className="field"><span>Comensales</span><div className="stepper">
-        <button onClick={() => update(table.id, { seats: Math.max(1, table.seats - 1) })}><Minus size={17} /></button>
-        <strong><Users size={17} /> {table.seats}</strong>
-        <button onClick={() => update(table.id, { seats: Math.min(16, table.seats + 1) })}><Plus size={17} /></button>
+      <div className="field"><span>Plazas</span><div className="stepper">
+        <button onClick={() => update(table.id, { seats: Math.max(1, table.seats - 1) })}><Minus size={16} /></button>
+        <strong>{table.seats}</strong>
+        <button onClick={() => update(table.id, { seats: Math.min(16, table.seats + 1) })}><Plus size={16} /></button>
       </div></div>
       <Dimensions width={table.width} height={table.height} onChange={(patch) => update(table.id, patch)} />
       <label className="field"><span>Rotación</span><div className="range-row"><input type="range" min="-180" max="180" value={table.rotation} onChange={(event) => update(table.id, { rotation: Number(event.target.value) })} /><strong>{table.rotation}°</strong></div></label>
-      <div className="field"><span>Estado de ejemplo</span><select value={table.status} onChange={(event) => update(table.id, { status: event.target.value as FloorTable['status'] })}>
+      <div className="field"><span>Estado</span><select value={table.status} onChange={(event) => update(table.id, { status: event.target.value as FloorTable['status'] })}>
         <option value="free">Libre</option><option value="occupied">Ocupada</option><option value="reserved">Reservada</option>
       </select></div>
-      <button className="button button-secondary full-width" onClick={duplicate}><Copy size={17} /> Duplicar mesa</button>
+      <button className="btn btn-block" onClick={duplicate}><Copy size={16} /> Duplicar mesa</button>
       <JoinTablesControl table={table} />
     </>
   )
@@ -198,12 +196,12 @@ function FixtureInspector({ fixture }: { fixture: FloorFixture }) {
   const duplicate = useFloorPlanStore((state) => state.duplicateSelected)
   return (
     <>
-      <InspectorHeader kicker="ELEMENTO ESTRUCTURAL" title={fixture.name} />
+      <InspectorHeader kicker="Elemento" title={fixture.name} />
       <TextField label="Nombre" value={fixture.name} onChange={(name) => update(fixture.id, { name })} />
-      <div className="field"><span>Tipo</span><div className="fixture-type"><strong>{fixtureLabels[fixture.kind]}</strong><small>Elemento del plano</small></div></div>
+      <div className="field"><span>Tipo</span><div className="fixture-type">{fixtureLabels[fixture.kind]}</div></div>
       <Dimensions width={fixture.width} height={fixture.height} onChange={(patch) => update(fixture.id, patch)} />
       <label className="field"><span>Rotación</span><div className="range-row"><input type="range" min="-180" max="180" value={fixture.rotation} onChange={(event) => update(fixture.id, { rotation: Number(event.target.value) })} /><strong>{fixture.rotation}°</strong></div></label>
-      <button className="button button-secondary full-width" onClick={duplicate}><Copy size={17} /> Duplicar elemento</button>
+      <button className="btn btn-block" onClick={duplicate}><Copy size={16} /> Duplicar elemento</button>
     </>
   )
 }
@@ -216,13 +214,13 @@ function SpaceInspector() {
   const space = spaces.find((item) => item.id === activeSpaceId) ?? spaces[0]
   return (
     <>
-      <div className="inspector-heading"><div><p className="panel-kicker">ESPACIO ACTIVO</p><h2>{space.name}</h2></div></div>
+      <div className="inspector-heading"><div><p className="inspector-kicker">Espacio</p><h2>{space.name}</h2></div></div>
       <TextField label="Nombre del espacio" value={space.name} onChange={(name) => update({ name })} />
       <div className="field field-row room-dimensions">
         <label><span>Ancho real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomWidth / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomWidth: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
         <label><span>Fondo real</span><div className="input-suffix"><input type="number" min="3" max="30" step="0.5" value={(space.roomHeight / PIXELS_PER_METER).toFixed(1)} onChange={(event) => update({ roomHeight: Number(event.target.value) * PIXELS_PER_METER })} /><span>m</span></div></label>
       </div>
-      <button className="room-edit-hint" onClick={() => useFloorPlanStore.getState().select({ type: 'space', id: space.id })}><Ruler size={16} /> Seleccionar perímetro para redimensionar</button>
+      <button className="btn btn-block" onClick={() => useFloorPlanStore.getState().select({ type: 'space', id: space.id })}><Ruler size={16} /> Editar perímetro en el plano</button>
       <div className="field room-presets"><span>Forma inicial</span><div className="preset-grid">
         <PresetButton label="Rectángulo" preset="rectangle" onClick={applyPreset} />
         <PresetButton label="Forma L" preset="l-shape" onClick={applyPreset} />
@@ -236,7 +234,6 @@ function SpaceInspector() {
         <div><strong>{space.tables.reduce((sum, table) => sum + table.seats, 0)}</strong><span>Plazas</span></div>
         <div><strong>{spaceArea(space)}</strong><span>m²</span></div>
       </div>
-      <div className="help-card inspector-help"><strong>Diseña el espacio real</strong><p>Añade paredes, puertas, columnas y barras desde el panel izquierdo. Todos los elementos se pueden mover, rotar y redimensionar.</p></div>
     </>
   )
 }
@@ -266,10 +263,10 @@ function JoinTablesControl({ table }: { table: FloorTable }) {
   const [targetId, setTargetId] = useState(candidates[0]?.id ?? '')
   const group = space.tableGroups.find((item) => item.tableIds.includes(table.id))
   return <div className="join-card">
-    <div><strong>Unión temporal</strong><small>No modifica el diseño original</small></div>
-    {group ? <button className="button button-secondary full-width" onClick={() => ungroupTable(table.id)}>Separar grupo de {group.tableIds.length} mesas</button> : <div className="join-controls">
+    <div><strong>Juntar mesas</strong><small>Solo para este servicio; el plano no cambia.</small></div>
+    {group ? <button className="btn btn-block" onClick={() => ungroupTable(table.id)}>Separar grupo de {group.tableIds.length} mesas</button> : <div className="join-controls">
       <select value={targetId} onChange={(event) => setTargetId(event.target.value)}>{candidates.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
-      <button disabled={!targetId} onClick={() => joinTables(table.id, targetId)}>Unir</button>
+      <button className="btn" disabled={!targetId} onClick={() => joinTables(table.id, targetId)}>Juntar</button>
     </div>}
   </div>
 }
@@ -297,7 +294,7 @@ function changeTableShape(table: FloorTable, shape: TableShape, update: (id: str
 }
 
 function ToolButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button className="tool-button" onClick={onClick}><span className="tool-icon">{icon}</span><span>{label}</span><small>Añadir al plano</small></button>
+  return <button className="tool-button" onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
 export default App
