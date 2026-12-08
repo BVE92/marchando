@@ -1,5 +1,13 @@
 node_modules
 dist
 .git
+.github
 .gitignore
 *.log
+coverage
+test-results
+playwright-report
+e2e
+scratch
+docs
+**/__tests__

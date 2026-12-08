@@ -25,10 +25,15 @@ WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod
+# Node 24 runs the TypeScript sources directly (type stripping); the API shares the domain
+# reducer with the browser, so it ships the same files the client was built from.
 COPY server ./server
+COPY src/domain ./src/domain
+COPY src/types ./src/types
+ENV NODE_ENV=production
 
 EXPOSE 3001
 HEALTHCHECK --interval=20s --timeout=4s --start-period=15s --retries=5 \
   CMD wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1
 
-CMD ["node", "server/index.mjs"]
+CMD ["node", "server/index.ts"]

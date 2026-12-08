@@ -26,8 +26,11 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3001
+      TZ: Europe/Madrid
+      SIMULATION_INTERVAL_MS: ${SIMULATION_INTERVAL_MS:-5000}
+      DAILY_RESET_HOUR: ${DAILY_RESET_HOUR:-5}
       DATABASE_URL: postgres://marchando:${POSTGRES_PASSWORD:-marchando-local-db}@db:5432/marchando
-      JWT_SECRET: ${JWT_SECRET:-marchando-change-this-secret}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       MANAGER_PASSWORD: ${MANAGER_PASSWORD:-Marchando2026!}
       WAITER_PASSWORD: ${WAITER_PASSWORD:-Marchando2026!}
       KITCHEN_PASSWORD: ${KITCHEN_PASSWORD:-Marchando2026!}
