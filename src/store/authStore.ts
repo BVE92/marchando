@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 
 export type UserRole = 'manager' | 'waiter' | 'kitchen'
 
@@ -19,6 +19,17 @@ interface AuthState {
   loginDemo: (role: UserRole) => Promise<boolean>
   logout: () => void
 }
+
+const roles: readonly UserRole[] = ['manager', 'waiter', 'kitchen']
+
+/** The /demo page embeds the app in iframes with ?embed=<role>; each panel signs in as that role. */
+export function embeddedRole(): UserRole | null {
+  if (typeof window === 'undefined') return null
+  const value = new URLSearchParams(window.location.search).get('embed')
+  return roles.find((role) => role === value) ?? null
+}
+
+const embedded = embeddedRole()
 
 export const roleLabels: Record<UserRole, string> = { manager: 'Gerencia', waiter: 'Sala', kitchen: 'Cocina' }
 
@@ -57,6 +68,11 @@ export const useAuthStore = create<AuthState>()(
       },
       logout: () => set({ token: null, user: null, error: null }),
     }),
-    { name: 'marchando-auth-v1', partialize: ({ token, user }) => ({ token, user }) },
+    {
+      // Embedded panels keep their own session so the waiter and kitchen frames don't overwrite each other.
+      name: embedded ? `marchando-auth-v1-${embedded}` : 'marchando-auth-v1',
+      storage: createJSONStorage(() => (embedded ? sessionStorage : localStorage)),
+      partialize: ({ token, user }) => ({ token, user }),
+    },
   ),
 )

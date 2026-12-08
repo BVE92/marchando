@@ -24,7 +24,7 @@
 .kds-tickets { flex: 1; overflow-y: auto; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 .kds-empty { padding: 24px 4px; color: #4d4a44; font-size: 22px; }
 
-.kds-ticket { display: flex; flex-direction: column; background: #1f1e1c; border-radius: var(--r); overflow: hidden; border-top: 6px solid #5b8a6a; }
+.kds-ticket { flex-shrink: 0; display: flex; flex-direction: column; background: #1f1e1c; border-radius: var(--r); overflow: hidden; border-top: 6px solid #5b8a6a; }
 .kds-ticket.warn { border-top-color: #f2c94c; }
 .kds-ticket.late { border-top-color: #ff5a3c; box-shadow: 0 0 0 1px #ff5a3c inset; }
 .kds-ticket.ready { border-top-color: #7fd19b; }
@@ -52,7 +52,13 @@
 .kds-column.preparing .kds-advance { background: #f2c94c; }
 .kds-column.ready .kds-advance { background: #7fd19b; }
 
-@media (max-width: 900px) {
-  .kds-board { grid-template-columns: 1fr; overflow-y: auto; }
+@media (max-width: 600px) {
+  .kds-board { grid-template-columns: 1fr; grid-template-rows: none; overflow-y: auto; }
+  .kds-tickets { overflow: visible; }
   .kds-column { border-right: 0; border-bottom: 1px solid #2a2926; }
 }
+
+/* A later course waiting for the floor to call it */
+.kds-stat.held strong, .kds-stat.held { color: #ffb199; }
+.kds-ticket.held { opacity: .72; border-top-color: #6d6a63; background: repeating-linear-gradient(135deg, #1f1e1c 0 10px, #24221f 10px 20px); }
+.kds-ticket.held .kds-wait { font-size: 16px; text-transform: uppercase; letter-spacing: .04em; color: #ffb199; }

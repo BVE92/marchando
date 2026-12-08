@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useServiceStore } from '../store/serviceStore'
-import type { FloorSpace } from '../types/floorPlan'
-import type { KitchenTicket, KitchenTicketStatus, Product, TableOrder } from '../types/service'
+import { courseLabels } from '../domain/index.ts'
+import { useNow } from '../hooks/useNow.ts'
+import { advanceTicket } from '../store/actions.ts'
+import { useVenue } from '../store/venueStore.ts'
+import type { KitchenTicket, KitchenTicketStatus, Product, TableOrder } from '../types/service.ts'
 import './KitchenView.css'
 
 type Station = KitchenTicket['station']
@@ -13,7 +14,7 @@ const columns: Array<{ id: ActiveStatus; label: string; action: string }> = [
   { id: 'ready', label: 'Pase', action: 'Servida' },
 ]
 
-const nextStatus: Record<ActiveStatus, KitchenTicketStatus> = { sent: 'preparing', preparing: 'ready', ready: 'served' }
+const nextStatus: Record<ActiveStatus, Exclude<KitchenTicketStatus, 'held'>> = { sent: 'preparing', preparing: 'ready', ready: 'served' }
 
 /** Minutes after which a ticket turns amber, then red. */
 const WAIT_WARNING = 10
@@ -26,28 +27,23 @@ function minutesSince(iso: string, now: number) {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000))
 }
 
-function useNow(intervalMs: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs)
-    return () => clearInterval(id)
-  }, [intervalMs])
-  return now
-}
+/** The clock starts when a course is fired, not when it was ordered and held. */
+const startedAt = (ticket: KitchenTicket) => ticket.firedAt ?? ticket.createdAt
 
-export function KitchenView({ space, station }: { space: FloorSpace; station: Station }) {
-  const orders = useServiceStore((state) => state.orders)
-  const kitchenTickets = useServiceStore((state) => state.kitchenTickets)
-  const products = useServiceStore((state) => state.products)
-  const setKitchenTicketStatus = useServiceStore((state) => state.setKitchenTicketStatus)
+export function KitchenView({ station }: { station: Station }) {
+  const orders = useVenue((venue) => venue.service.orders)
+  const kitchenTickets = useVenue((venue) => venue.service.kitchenTickets)
+  const products = useVenue((venue) => venue.service.products)
+  const tables = useVenue((venue) => venue.floor.spaces).flatMap((space) => space.tables)
   const now = useNow(CLOCK_TICK_MS)
 
   const tickets = kitchenTickets
-    .filter((ticket) => ticket.station === station && ticket.status !== 'served')
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .filter((ticket) => ticket.station === station && ticket.status !== 'served' && ticket.status !== 'held')
+    .sort((a, b) => startedAt(a).localeCompare(startedAt(b)))
+  const held = kitchenTickets.filter((ticket) => ticket.station === station && ticket.status === 'held')
   const pending = tickets.filter((ticket) => ticket.status !== 'ready')
-  const late = pending.filter((ticket) => minutesSince(ticket.createdAt, now) >= WAIT_LATE).length
-  const oldest = pending.length ? minutesSince(pending[0].createdAt, now) : 0
+  const late = pending.filter((ticket) => minutesSince(startedAt(ticket), now) >= WAIT_LATE).length
+  const oldest = pending.length ? minutesSince(startedAt(pending[0]), now) : 0
   const clock = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(now)
 
   return <main className="kds">
@@ -56,6 +52,7 @@ export function KitchenView({ space, station }: { space: FloorSpace; station: St
       <span className="kds-stat"><strong>{pending.length}</strong> en marcha</span>
       {pending.length > 0 && <span className="kds-stat"><strong>{oldest}′</strong> la más antigua</span>}
       {late > 0 && <span className="kds-stat late"><strong>{late}</strong> con retraso</span>}
+      {held.length > 0 && <span className="kds-stat held"><strong>{held.length}</strong> en espera</span>}
       <span className="kds-clock">{clock}</span>
     </header>
 
@@ -69,13 +66,14 @@ export function KitchenView({ space, station }: { space: FloorSpace; station: St
               key={ticket.id}
               ticket={ticket}
               order={orders.find((order) => order.id === ticket.orderId)}
-              tableName={space.tables.find((item) => item.id === ticket.tableId)?.name}
+              tableName={tables.find((item) => item.id === ticket.tableId)?.name}
               products={products}
-              wait={minutesSince(ticket.createdAt, now)}
+              wait={minutesSince(startedAt(ticket), now)}
               actionLabel={column.action}
-              onAdvance={() => setKitchenTicketStatus(ticket.id, nextStatus[column.id])}
+              onAdvance={() => advanceTicket(ticket.id, nextStatus[column.id])}
             />)}
-            {!columnTickets.length && <p className="kds-empty">—</p>}
+            {column.id === 'sent' && held.map((ticket) => <HeldCard key={ticket.id} ticket={ticket} tableName={tables.find((item) => item.id === ticket.tableId)?.name} products={products} />)}
+            {!columnTickets.length && !(column.id === 'sent' && held.length) && <p className="kds-empty">—</p>}
           </div>
         </div>
       })}
@@ -95,14 +93,14 @@ type TicketCardProps = {
 
 function TicketCard({ ticket, order, tableName, products, wait, actionLabel, onAdvance }: TicketCardProps) {
   const urgency = ticket.status === 'ready' ? 'ready' : wait >= WAIT_LATE ? 'late' : wait >= WAIT_WARNING ? 'warn' : 'ok'
-  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date(ticket.createdAt))
+  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date(startedAt(ticket)))
   return <article className={`kds-ticket ${urgency}`}>
     <header>
       <strong>{tableName ?? 'Mesa'}</strong>
       <span className="kds-wait">{wait}′</span>
     </header>
     <div className="kds-ticket-meta">
-      <span>Ronda {ticket.round}</span>
+      <span>{ticket.course > 0 ? courseLabels[ticket.course] : `Ronda ${ticket.round}`}</span>
       {order && <span>{order.covers} pax</span>}
       <span>{time}</span>
     </div>
@@ -118,5 +116,16 @@ function TicketCard({ ticket, order, tableName, products, wait, actionLabel, onA
     </ul>
     {ticket.notes && <p className="kds-note">{ticket.notes}</p>}
     <button className="kds-advance" onClick={onAdvance}>{actionLabel}</button>
+  </article>
+}
+
+/** A course ordered but not fired yet: visible so the kitchen can plan, but not actionable. */
+function HeldCard({ ticket, tableName, products }: { ticket: KitchenTicket; tableName?: string; products: Product[] }) {
+  return <article className="kds-ticket held" aria-label={`${tableName ?? 'Mesa'}, ${courseLabels[ticket.course]} en espera`}>
+    <header><strong>{tableName ?? 'Mesa'}</strong><span className="kds-wait">En espera</span></header>
+    <div className="kds-ticket-meta"><span>{courseLabels[ticket.course]}</span><span>sala marcha</span></div>
+    <ul className="kds-lines">
+      {ticket.lines.map((line) => <li key={line.id}><b>{line.quantity}</b><span>{products.find((item) => item.id === line.productId)?.name ?? line.productId}</span></li>)}
+    </ul>
   </article>
 }

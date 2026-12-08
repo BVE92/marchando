@@ -1,29 +1,8 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { demoSpaces } from '../domain/seed.ts'
 import type { FixtureKind, FloorFixture, FloorPoint, FloorSelection, FloorSpace, FloorTable, LayerId, OutlinePreset, TableShape } from '../types/floorPlan'
 
-const initialSpaces: FloorSpace[] = [
-  {
-    id: 'space-main',
-    name: 'Salón principal',
-    roomWidth: 576,
-    roomHeight: 432,
-    outlineMode: 'rectangle',
-    outline: [],
-    tables: [
-      { entityType: 'table', id: 'table-1', name: 'Mesa 01', shape: 'round', status: 'free', x: 100, y: 125, width: 92, height: 92, rotation: 0, seats: 4 },
-      { entityType: 'table', id: 'table-2', name: 'Mesa 02', shape: 'square', status: 'occupied', x: 270, y: 120, width: 100, height: 100, rotation: 0, seats: 4 },
-      { entityType: 'table', id: 'table-3', name: 'Mesa 03', shape: 'rectangle', status: 'reserved', x: 420, y: 130, width: 140, height: 88, rotation: 0, seats: 6 },
-      { entityType: 'table', id: 'table-4', name: 'Mesa 04', shape: 'round', status: 'free', x: 145, y: 305, width: 104, height: 104, rotation: 0, seats: 5 },
-      { entityType: 'table', id: 'table-5', name: 'Mesa 05', shape: 'rectangle', status: 'free', x: 350, y: 315, width: 160, height: 92, rotation: -5, seats: 8 },
-    ],
-    fixtures: [
-      { entityType: 'fixture', id: 'fixture-bar', name: 'Barra principal', kind: 'bar', x: 420, y: 62, width: 140, height: 44, rotation: 0 },
-      { entityType: 'fixture', id: 'fixture-door', name: 'Entrada', kind: 'door', x: 44, y: 235, width: 72, height: 12, rotation: 90 },
-    ],
-    tableGroups: [],
-  },
-]
+const initialSpaces = demoSpaces()
 
 type Snapshot = FloorSpace[]
 
@@ -58,6 +37,8 @@ interface FloorPlanState {
   undo: () => void
   redo: () => void
   resetPlan: () => void
+  /** Replaces the plan with the shared one without touching undo history. */
+  hydrate: (spaces: FloorSpace[]) => void
 }
 
 const tableSize = (shape: TableShape) => shape === 'rectangle'
@@ -79,7 +60,6 @@ const updateSpace = (spaces: FloorSpace[], id: string, updater: (space: FloorSpa
   spaces.map((space) => space.id === id ? updater(space) : space)
 
 export const useFloorPlanStore = create<FloorPlanState>()(
-  persist(
     (set, get) => ({
       spaces: initialSpaces,
       activeSpaceId: initialSpaces[0].id,
@@ -273,9 +253,12 @@ export const useFloorPlanStore = create<FloorPlanState>()(
       },
       resetPlan: () => {
         const { spaces, history } = get()
-        set({ spaces: initialSpaces, activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [], layerVisibility: { furniture: true, structure: true, restricted: true }, layerLocked: { furniture: false, structure: false, restricted: false } })
+        set({ spaces: demoSpaces(), activeSpaceId: initialSpaces[0].id, selection: null, history: [...history, spaces], future: [], layerVisibility: { furniture: true, structure: true, restricted: true }, layerLocked: { furniture: false, structure: false, restricted: false } })
+      },
+      hydrate: (spaces) => {
+        const { activeSpaceId, selection } = get()
+        const active = spaces.some((space) => space.id === activeSpaceId) ? activeSpaceId : spaces[0]?.id ?? activeSpaceId
+        set({ spaces, activeSpaceId: active, selection: active === activeSpaceId ? selection : null })
       },
     }),
-    { name: 'marchando-floor-plan-v1', partialize: ({ spaces, activeSpaceId, layerVisibility, layerLocked }) => ({ spaces, activeSpaceId, layerVisibility, layerLocked }) },
-  ),
 )

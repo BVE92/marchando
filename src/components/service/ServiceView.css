@@ -31,7 +31,7 @@
 .tile-seats { justify-self: end; font-size: 13px; color: var(--muted); }
 .tile-info { grid-column: 1 / 3; align-self: end; font-size: 13px; font-weight: 600; }
 .tile-total { grid-column: 1 / 3; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
-.tile-flag { position: absolute; top: -7px; right: 8px; padding: 1px 7px; font-size: 12px; font-weight: 700; color: var(--ink); background: #f2c94c; border-radius: 10px; }
+.tile-flag { position: absolute; top: -9px; left: 8px; padding: 1px 7px; font-size: 12px; font-weight: 700; color: var(--ink); background: #f2c94c; border-radius: 10px; }
 
 .table-tile.free .tile-number, .table-tile.free .tile-info { color: var(--free); }
 .table-tile.free { border-color: #b9dbc5; }
@@ -282,3 +282,97 @@
   .product-grid { grid-template-columns: 1fr 1fr; }
   .account-toolbar button { padding: 0 8px; }
 }
+
+/* ---------- Spaces, flags and course firing ---------- */
+.rail-spaces { margin: 0 14px 8px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tile-flag.ready { color: var(--ink); background: #f2c94c; }
+.tile-flag.held { color: #fff; background: var(--accent); }
+.table-tile.has-ready { animation: pass-pulse 1.6s ease-in-out infinite; }
+@keyframes pass-pulse { 50% { box-shadow: 0 0 0 4px rgba(242, 201, 76, .55); } }
+@media (prefers-reduced-motion: reduce) { .table-tile.has-ready { animation: none; box-shadow: 0 0 0 3px rgba(242, 201, 76, .7); } }
+
+.open-table { height: 100%; min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; text-align: center; }
+.open-table h2 { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
+.open-table p { color: var(--reserved); font-weight: 600; }
+.covers-grid { margin-top: 8px; display: grid; grid-template-columns: repeat(4, 64px); gap: 8px; }
+.covers-grid button { height: 64px; font-family: var(--font-display); font-size: 28px; font-weight: 700; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); transition: transform .06s; }
+.covers-grid button:hover { border-color: var(--ink); }
+.covers-grid button:active { transform: scale(.96); }
+.covers-grid button.suggested { border: 2px solid var(--ink); }
+.covers-inline { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; color: var(--ink-2); }
+
+.ticket-lines { display: flex; flex-direction: column; }
+.line-course { padding: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); background: var(--surface-3); border-radius: var(--r-sm); }
+.line-sent.held { color: var(--accent-strong); font-weight: 600; }
+.line-sent.preparing { color: var(--ink-2); }
+.line-sent.ready { color: var(--ready); font-weight: 700; }
+.course-seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+.course-strip { display: flex; gap: 8px; padding: 8px 18px; border-top: 1px solid var(--line); background: #fff4ef; }
+.fire-course {
+  flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  color: #fff; background: var(--accent); border-radius: var(--r-lg);
+  font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: .01em;
+}
+.fire-course:hover { background: var(--accent-strong); }
+.discount-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: 14px; color: var(--ink-2); }
+
+/* ---------- Card terminal (simulated) ---------- */
+.terminal-overlay { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 24px; background: rgba(26, 25, 23, .62); }
+.terminal { width: 300px; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 14px; background: #2a2926; border-radius: 26px 26px 18px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.terminal-screen { min-height: 196px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; color: #dff3e6; background: #10201a; border-radius: 10px; font-family: var(--font-mono); box-shadow: inset 0 0 0 2px #0b1511; }
+.terminal-brand { font-size: 11px; letter-spacing: .12em; color: #7fa48e; }
+.terminal-amount { font-family: var(--font-display); font-size: 42px; line-height: 1; color: #fff; }
+.terminal-message { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.terminal-message small { font-size: 12px; color: #9fd9b4; }
+.terminal.approved .terminal-screen { background: #123a24; }
+.terminal.declined .terminal-screen { background: #3a1611; color: #ffd6cf; }
+.terminal.declined .terminal-message small { color: #ff9b85; }
+.terminal.processing .terminal-message { animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.terminal-contactless { color: #9fd9b4; }
+.terminal-actions { display: flex; flex-direction: column; gap: 6px; }
+.terminal-actions .btn { width: 100%; justify-content: center; }
+.terminal-actions .btn-ghost { color: #d7d3ca; }
+.terminal-actions .btn-ghost:hover:not(:disabled) { background: #3b3934; }
+
+/* ---------- Phone: the "comandero" ---------- */
+.mobile-tabs { display: none; }
+.service-shell.compact { height: calc(100dvh - var(--bar-h)); }
+.service-shell.compact .service-layout { grid-template-columns: minmax(0, 1fr); }
+.service-shell.compact .service-layout > * { display: none; }
+.service-shell.compact.pane-tables .table-rail,
+.service-shell.compact.pane-ticket .ticket-panel,
+.service-shell.compact.pane-menu .catalog-panel { display: flex; border: 0; }
+.service-shell.compact .mobile-tabs {
+  flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr);
+  padding-bottom: env(safe-area-inset-bottom); background: var(--ink); border-top: 1px solid #000;
+}
+.mobile-tabs button { min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #b9b5ac; font-size: 13px; font-weight: 600; }
+.mobile-tabs button.active { color: #fff; box-shadow: inset 0 3px 0 var(--accent); }
+.mobile-tabs button:disabled { opacity: .4; }
+.service-shell.compact .table-grid { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.service-shell.compact .product-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.service-shell.compact .ticket-heading { padding: 10px 12px; flex-wrap: wrap; }
+.service-shell.compact .ticket-body, .service-shell.compact .ticket-footer, .service-shell.compact .ticket-notes, .service-shell.compact .course-strip { padding-left: 12px; padding-right: 12px; }
+.service-shell.compact .ticket-line { grid-template-columns: 4px minmax(0, 1fr) auto; row-gap: 6px; }
+.service-shell.compact .line-accent { grid-row: 1 / 3; }
+.service-shell.compact .line-product { grid-column: 2; grid-row: 1; }
+.service-shell.compact .line-total { grid-column: 3; grid-row: 1; align-self: start; }
+.service-shell.compact .line-buttons { grid-column: 2; grid-row: 2; }
+.service-shell.compact .line-stepper { grid-column: 3; grid-row: 2; justify-self: end; }
+.mobile-tabs .tab-count { min-width: 20px; height: 18px; padding: 0 6px; margin-left: 4px; display: inline-grid; place-items: center; border-radius: 9px; font-size: 12px; color: #fff; background: var(--accent); }
+.service-shell.compact .covers-grid { grid-template-columns: repeat(4, 58px); }
+.pickup-pass {
+  flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--ink); background: #f2c94c; border-radius: var(--r-lg);
+  font-family: var(--font-display); font-size: 20px; font-weight: 700;
+}
+.pickup-pass:hover { background: #e8b92f; }
+/* On a phone the bill keeps only what the waiter needs mid-service: lines, total and the two actions. */
+.service-shell.compact .ticket-calculation > div:not(.grand-total):not(.paid-row) { display: none; }
+.service-shell.compact .ticket-calculation .grand-total { margin-top: 0; padding-top: 0; border-top: 0; }
+.service-shell.compact .ticket-footer { padding-top: 8px; padding-bottom: 10px; }
+.service-shell.compact .ticket-actions { margin-top: 8px; }
+.service-shell.compact .ticket-actions button { min-height: 50px; font-size: 19px; }
+.service-shell.compact .ticket-notes textarea { height: 36px; min-height: 36px; }

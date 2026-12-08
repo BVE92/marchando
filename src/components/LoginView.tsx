@@ -34,7 +34,8 @@ export function LoginView() {
           ))}
         </div>
         {error && <p className="login-error" role="alert">{error}</p>}
-        <p className="login-footnote">Demo abierta: sin contraseña y con datos compartidos entre visitantes.</p>
+        <p className="login-footnote">Demo abierta: sin contraseña y con datos compartidos entre visitantes. El servicio se mueve solo y se reinicia cada mañana.</p>
+        <a className="login-demo-link" href="/demo">Ver sala y cocina en paralelo →</a>
       </div>
     </main>
   )

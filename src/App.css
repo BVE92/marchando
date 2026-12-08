@@ -180,3 +180,36 @@
 .audit-role { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 12px; font-weight: 700; background: #e9e6df; }
 .audit-role.kitchen { background: #f2c94c; }
 .audit-role.waiter { background: #9fd9b4; }
+
+/* Loading, embedded panels and notices */
+.splash { flex: 1; min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+.splash .wordmark { color: var(--ink); font-size: 40px; }
+.app-shell.mode-kitchen .splash .wordmark, .app-shell.mode-bar .splash .wordmark { color: #f4f2ee; }
+.app-shell.embedded .venue-name, .app-shell.embedded .user-name { display: none; }
+.app-shell.embedded .topbar { gap: 14px; }
+.reset-demo span { white-space: nowrap; }
+@media (max-width: 1100px) { .reset-demo span, .topbar-button span { display: none; } }
+@media (max-width: 760px) {
+  .topbar { padding: 0 8px; gap: 8px; }
+  .topbar .wordmark { display: none; }
+  .mode-nav { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .mode-nav button { flex: 0 0 auto; padding: 0 9px; font-size: 15px; }
+  .topbar-meta { gap: 6px; margin-left: 0; }
+  .sync-label, .avatar, .topbar-button:not(.icon) { display: none; }
+}
+
+.audit-toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-weight: 500; }
+.audit-list article.simulated { opacity: .7; }
+
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 200; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast {
+  pointer-events: auto; min-width: 240px; max-width: 380px; display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px 10px 14px; color: #f4f2ee; background: var(--ink); border-left: 4px solid #6b675f;
+  border-radius: var(--r); box-shadow: var(--shadow-pop); font-weight: 500; animation: toast-in .18s ease-out;
+}
+.toast span { flex: 1; }
+.toast button { width: 26px; height: 26px; display: grid; place-items: center; color: #b9b5ac; border-radius: var(--r-sm); }
+.toast.ready { border-left-color: #f2c94c; }
+.toast.error { border-left-color: #ff7a63; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 760px) { .toasts { left: 10px; right: 10px; top: calc(var(--bar-h) + 8px); bottom: auto; } .toast { max-width: none; } }

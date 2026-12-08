@@ -1,8 +1,14 @@
 export type ProductCategory = 'drinks' | 'starters' | 'mains' | 'menus' | 'desserts'
 export type OrderStatus = 'draft' | 'sent' | 'preparing' | 'ready' | 'served' | 'closed'
-export type KitchenTicketStatus = 'sent' | 'preparing' | 'ready' | 'served'
+/** `held` tickets wait for the waiter to fire their course ("marchar segundos"). */
+export type KitchenTicketStatus = 'held' | 'sent' | 'preparing' | 'ready' | 'served'
 export type PaymentMethod = 'card' | 'cash' | 'split'
 export type ReservationStatus = 'booked' | 'seated' | 'completed' | 'cancelled'
+export type Station = 'kitchen' | 'bar'
+/** 0 = drinks (always immediate), 1 = primeros, 2 = segundos, 3 = postres. */
+export type Course = 0 | 1 | 2 | 3
+
+export interface Modifier { name: string; price: number }
 
 export interface Product {
   id: string
@@ -15,7 +21,7 @@ export interface Product {
   available: boolean
   accent: string
   allergens?: string[]
-  modifiers?: Array<{ name: string; price: number }>
+  modifiers?: Modifier[]
 }
 
 export interface OrderLine {
@@ -23,8 +29,9 @@ export interface OrderLine {
   productId: string
   quantity: number
   fulfilledQuantity?: number
-  modifiers: Array<{ name: string; price: number }>
+  modifiers: Modifier[]
   note?: string
+  course?: Course
 }
 
 export interface OrderAdjustment {
@@ -36,10 +43,7 @@ export interface OrderAdjustment {
   createdAt: string
 }
 
-export interface PaymentItem {
-  lineId: string
-  quantity: number
-}
+export interface PaymentItem { lineId: string; quantity: number }
 
 export interface Payment {
   id: string
@@ -48,6 +52,8 @@ export interface Payment {
   createdAt: string
   reference?: string
   items?: PaymentItem[]
+  /** Authorisation code returned by the (simulated) card terminal. */
+  authCode?: string
 }
 
 export interface TableOrder {
@@ -63,6 +69,8 @@ export interface TableOrder {
   payments: Payment[]
   adjustments: OrderAdjustment[]
   mergedIntoOrderId?: string
+  /** Orders driven by the demo simulator rather than a person. */
+  simulated?: boolean
 }
 
 export interface KitchenTicket {
@@ -70,8 +78,12 @@ export interface KitchenTicket {
   orderId: string
   tableId: string
   round: number
-  station: 'kitchen' | 'bar'
+  station: Station
+  course: Course
   createdAt: string
+  /** When the ticket last changed status; the KDS timer counts from here once fired. */
+  updatedAt: string
+  firedAt?: string
   status: KitchenTicketStatus
   lines: OrderLine[]
   notes: string
@@ -86,4 +98,19 @@ export interface Reservation {
   tableId?: string
   notes: string
   status: ReservationStatus
+  /** The order opened when the party was seated. */
+  orderId?: string
+}
+
+export interface CashClosing {
+  id: string
+  number: number
+  closedAt: string
+  closedBy: string
+  from: string
+  orders: number
+  covers: number
+  gross: number
+  card: number
+  cash: number
 }

@@ -29,3 +29,6 @@
   .login-roles { grid-template-columns: 1fr; }
   .login-role { min-height: 96px; }
 }
+
+.login-demo-link { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--accent-strong); text-decoration: none; }
+.login-demo-link:hover { text-decoration: underline; }
