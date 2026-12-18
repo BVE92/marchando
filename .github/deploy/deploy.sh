@@ -10,6 +10,10 @@
 # y a las imágenes anteriores. Los datos no se restauran solos: la copia queda en
 # ~/deploy-backups/<proyecto>/<fecha>/.
 #
+# En GitHub Actions cada paso sale como un bloque plegable del registro y, al terminar
+# (bien o mal), la página de la ejecución muestra un resumen: commit, resultado, cuánto
+# tardó cada paso, la copia de seguridad y los archivos que cambiaron.
+#
 # Variables (las pone .github/workflows/deploy.yml):
 #   APP_DIR         carpeta de la app en el servidor (con su .env y sus datos)
 #   PROJECT         nombre del proyecto de docker compose
@@ -42,7 +46,59 @@ for p in $PROTECT; do RSYNC_EXCLUDES+=("--exclude=$p"); done
 # prepare → build → live → done. Decide qué hay que deshacer si algo falla.
 PHASE=prepare
 
-log() { printf '\n==> %s\n' "$*"; }
+# Pasos del despliegue, para el resumen: "nombre|segundos|estado".
+STEPS=()
+STEP_NAME=""
+STEP_START=0
+ROLLBACK_RESULT=""
+COMMIT_TITLE="$(git -C "$SRC" log -1 --format=%s 2> /dev/null || true)"
+
+# Cierra el paso en curso. En Actions también cierra su bloque plegable.
+end_step() {
+  if [ -z "$STEP_NAME" ]; then return 0; fi
+  STEPS+=("$STEP_NAME|$((SECONDS - STEP_START))|$1")
+  STEP_NAME=""
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::endgroup::"; fi
+}
+# Empieza un paso: cierra el anterior y abre un bloque plegable con su nombre.
+log() {
+  end_step ok
+  STEP_NAME="$*"
+  STEP_START=$SECONDS
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::$*"; else printf '\n==> %s\n' "$*"; fi
+}
+duration() { if (($1 >= 60)); then printf '%dm %02ds' $(($1 / 60)) $(($1 % 60)); else printf '%ds' "$1"; fi; }
+
+# Resumen en la página de la ejecución (solo dentro de GitHub Actions).
+write_summary() {
+  local rc=$1 step name secs state icon changed
+  if [ -z "${GITHUB_STEP_SUMMARY:-}" ]; then return 0; fi
+  {
+    if [ "$rc" -eq 0 ]; then
+      echo "### ✅ Desplegado \`$SHA\` en $PROJECT"
+    else
+      echo "### ❌ Falló el despliegue de \`$SHA\` en $PROJECT (fase: $PHASE)"
+    fi
+    if [ -n "$COMMIT_TITLE" ]; then echo "> $COMMIT_TITLE"; fi
+    echo
+    if [ -n "$ROLLBACK_RESULT" ]; then echo "**Vuelta atrás:** $ROLLBACK_RESULT"; echo; fi
+    echo "| Paso | Tiempo | |"
+    echo "|---|---:|:-:|"
+    for step in "${STEPS[@]}"; do
+      IFS='|' read -r name secs state <<< "$step"
+      case "$state" in ok) icon="✅" ;; *) icon="❌" ;; esac
+      echo "| $name | $(duration "$secs") | $icon |"
+    done
+    echo
+    echo "- Duración total: $(duration "$SECONDS")"
+    if [ -f "$BACKUP/source.ok" ]; then echo "- Copia de seguridad: \`$BACKUP\`"; fi
+    if [ -f "$BACKUP/rsync.log" ]; then
+      changed=$(grep -vc '^\.' "$BACKUP/rsync.log" || true)
+      echo "- Archivos cambiados en el servidor: ${changed:-0}"
+    fi
+    if [ "$rc" -eq 0 ]; then echo "- Salud: $HEALTH_URL responde"; fi
+  } >> "$GITHUB_STEP_SUMMARY"
+}
 compose_live() { (cd "$APP_DIR" && docker compose -p "$PROJECT" "$@"); }
 
 # Lo que hay en marcha ahora: "imagen id" de cada contenedor del proyecto.
@@ -91,7 +147,10 @@ rollback() {
   set +e
   echo "::error::El despliegue de $SHA ha fallado en la fase '$PHASE'"
   restore_image_tags
-  [ "$PHASE" = live ] || return 0
+  if [ "$PHASE" != live ]; then
+    ROLLBACK_RESULT="no hacía falta: la app no se llegó a parar y sigue con la versión anterior."
+    return 0
+  fi
   compose_live logs --tail=60
   if [ -f "$BACKUP/source.ok" ]; then
     log "Volviendo al código anterior"
@@ -102,8 +161,12 @@ rollback() {
   log "Arrancando la versión anterior"
   compose_live up -d --no-build
   if wait_healthy; then
+    ROLLBACK_RESULT="versión anterior restaurada y funcionando."
+    end_step ok
     echo "::warning::Versión anterior restaurada y funcionando. Copia de datos: $BACKUP"
   else
+    ROLLBACK_RESULT="la versión anterior tampoco arranca. Hay que revisarlo a mano."
+    end_step fallo
     echo "::error::La versión anterior tampoco arranca. Revisar a mano; copia de datos en $BACKUP"
   fi
 }
@@ -114,9 +177,11 @@ on_exit() {
   [ "$BASHPID" = "$$" ] || exit "$rc"
   trap - EXIT INT TERM HUP
   rm -f "$SRC/.env"
+  if [ "$rc" -ne 0 ]; then end_step fallo; else end_step ok; fi
   if [ "$rc" -ne 0 ] && [ "$PHASE" != done ]; then
     rollback
   fi
+  write_summary "$rc" || true
   exit "$rc"
 }
 trap on_exit EXIT
@@ -131,7 +196,8 @@ for v in ${BACKUP_VOLUMES:-}; do
   docker volume inspect "$v" > /dev/null || { echo "::error::No existe el volumen $v"; exit 1; }
 done
 
-log "Imágenes en marcha → etiqueta de rollback ($ROLLBACK_REPO:$STAMP-*)"
+log "Imágenes en marcha → etiqueta de rollback"
+echo "$ROLLBACK_REPO:$STAMP-*"
 snapshot_images > "$BACKUP/images.txt"
 n=0
 while read -r name id; do
@@ -150,7 +216,8 @@ PHASE=live
 log "Parando $PROJECT"
 compose_live stop
 
-log "Copia de seguridad en $BACKUP"
+log "Copia de seguridad"
+echo "$BACKUP"
 uid_gid="$(id -u):$(id -g)"
 tar_excludes=""
 for e in ${BACKUP_EXCLUDE:-}; do tar_excludes="$tar_excludes --exclude=$e"; done
@@ -168,7 +235,8 @@ rsync -a "${RSYNC_EXCLUDES[@]}" "$APP_DIR/" "$BACKUP/source/"
 touch "$BACKUP/source.ok"
 ls -la "$BACKUP"
 
-log "Sincronizando el código de $SHA en $APP_DIR"
+log "Sincronizando el código de $SHA"
+echo "en $APP_DIR"
 # --checksum: a changed file with the same size and mtime must still be copied.
 rsync -a --checksum --delete --itemize-changes "${RSYNC_EXCLUDES[@]}" "$SRC/" "$APP_DIR/" > "$BACKUP/rsync.log"
 { grep -v '^\.' "$BACKUP/rsync.log" || true; } | head -100
@@ -191,11 +259,5 @@ for s in "${old[@]}"; do
 done
 docker image prune -f > /dev/null || true
 
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  {
-    echo "### Desplegado $SHA en $PROJECT"
-    echo "- Copia previa: \`$BACKUP\`"
-    echo "- Salud: $HEALTH_URL OK"
-  } >> "$GITHUB_STEP_SUMMARY"
-fi
-log "OK: $PROJECT en $SHA"
+end_step ok
+printf '\n==> OK: %s en %s\n' "$PROJECT" "$SHA"
